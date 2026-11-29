@@ -41,6 +41,14 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 .cell{aspect-ratio:1;font-size:1.8rem;background:#2b4a7a!important;padding:0!important}
 #toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#ffd166;color:#222;padding:10px 18px;border-radius:20px;font-weight:600;display:none;z-index:9}
 .x{float:right;background:#0000;font-size:1.4rem;padding:0 6px}
+.hud{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-weight:700;margin-bottom:8px;padding:6px;border-radius:10px;transition:background .2s}
+.hud .rank{flex-basis:100%;color:#ffd166;font-size:.9rem}
+.field{position:relative;height:340px;background:#0d2140;border-radius:10px;overflow:hidden;touch-action:manipulation}
+.item{position:absolute;font-size:2.3rem;cursor:pointer;user-select:none;-webkit-user-select:none}
+.target{position:absolute;width:64px;height:64px;border-radius:50%;background:radial-gradient(#fff 0 18%,#e63946 19% 40%,#fff 41% 60%,#e63946 61%);cursor:pointer;transform:scale(1)}
+.bigbox{height:200px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:700;cursor:pointer;user-select:none}
+.conf{position:fixed;top:-40px;font-size:1.8rem;z-index:20;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 </style>
 </head>
 <body>
@@ -70,7 +78,7 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div>
 
 <main id="app" style="display:none">
-  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div><button id="exp" style="display:none;background:#2a9d8f;padding:6px 12px">📤 Export</button><button id="imp" style="display:none;background:#2a9d8f;padding:6px 12px">📥 Import</button><input type="file" id="impFile" accept=".json,application/json" multiple style="display:none"><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
+  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div><button id="snd" style="background:#33415c;padding:6px 10px">🔊</button><button id="exp" style="display:none;background:#2a9d8f;padding:6px 12px">📤 Export</button><button id="imp" style="display:none;background:#2a9d8f;padding:6px 12px">📥 Import</button><input type="file" id="impFile" accept=".json,application/json" multiple style="display:none"><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
   <div id="grid"></div>
   <div id="side">
     <div class="card"><h3>🏆 Gesamtwertung</h3><div id="total"></div></div>
@@ -211,20 +219,36 @@ function showBoard() {
   const r = ranking(cur);
   b.innerHTML = '<b>Rangliste heute</b>' + (r.length ? '<table>' + r.map(([n, s], i) => `<tr class="${n === me ? 'me' : ''}"><td>${i + 1}.</td><td>${n}</td><td align="right">${s}</td></tr>`).join('') + '</table>' : '<div>Noch niemand gespielt.</div>');
 }
+function dayStreak() {
+  let days; try { days = JSON.parse(localStorage.advDays || '[]'); } catch { days = []; }
+  const f = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), t = new Date();
+  if (!days.includes(f(t))) days.push(f(t)); try { localStorage.advDays = JSON.stringify(days.slice(-60)); } catch {}
+  let n = 0; const x = new Date(); while (days.includes(f(x))) { n++; x.setDate(x.getDate() - 1); } return n;
+}
+function confetti() {
+  const em = ['🎉', '🎄', '⭐', '🎁', '❄️', '✨']; 
+  for (let i = 0; i < 40; i++) { const e = document.createElement('div'); e.className = 'conf'; e.textContent = em[i % em.length]; e.style.left = Math.random() * 100 + 'vw'; e.style.animationDuration = 2 + Math.random() * 2.5 + 's'; e.style.animationDelay = Math.random() * .8 + 's'; document.body.appendChild(e); setTimeout(() => e.remove(), 5500); }
+}
 function start() {
   const d = cur; $('#start').style.display = 'none'; $('#md').textContent = '';
   const stage = $('#stage'); stage.innerHTML = '';
   let finished = false;
-  GAMES[d].run(stage, score => {
+  const others = Object.entries(state.scores[d] || {}).filter(([n]) => n !== me).map(([, v]) => v), best = (state.scores[d] || {})[me] || 0;
+  playGame(d, stage, { others, best }, score => {
     if (finished) return; finished = true; score = Math.max(0, Math.round(score));
     ws.send(JSON.stringify({ type: 'score', day: d, score, code: codeOk() ? CODE : '' }));
-    const best = (state.scores[d] || {})[me] || 0;
-    stage.innerHTML = `<div class="big">Ergebnis: ${score} Punkte ${score > best ? '🎉 Neuer Bestwert!' : ''}</div>`;
-    $('#start').style.display = ''; $('#start').textContent = 'Nochmal spielen';
+    const myBest = Math.max(best, score), above = others.filter(v => v > myBest).sort((a, b) => a - b), rank = above.length + 1, streak = dayStreak();
+    const rec = score > best ? '<div class="big" style="color:#ffd166">🎉 Neuer Rekord!</div>' : (best ? `<div>Dein Rekord: ${best}</div>` : '');
+    const gap = rank === 1 ? (others.length ? '<div class="big" style="color:#ffd166">🥇 PLATZ 1 – halte ihn, bis die anderen dich jagen!</div>' : '<div class="big" style="color:#ffd166">🥇 Du führst – noch niemand sonst hat gespielt!</div>') : `<div class="big">🏆 Platz ${rank} von ${others.length + 1}</div><div style="color:#ff9f1c">Nur noch ${above[0] - myBest + 1} Punkte bis Platz ${rank - 1}!</div>`;
+    stage.innerHTML = `<div class="big" style="font-size:1.8rem">Ergebnis: ${score} ⭐</div>${rec}${gap}<div style="margin-top:6px;opacity:.85">🔥 ${streak} ${streak === 1 ? 'Tag' : 'Tage'} in Folge gespielt</div>`;
+    if (rank === 1 || score > best) confetti();
+    $('#start').style.display = ''; $('#start').textContent = rank === 1 ? 'Nochmal – Rekord ausbauen!' : `Nochmal – hol dir Platz ${rank - 1}!`;
   }, f => cleanups.push(f));
 }
 function closeModal() { cleanups.forEach(f => { try { f(); } catch {} }); cleanups = []; $('#modal').style.display = 'none'; $('#stage').innerHTML = ''; cur = null; }
 $('#close').onclick = closeModal;
+const sndUpd = () => $('#snd').textContent = localStorage.mute === '1' ? '🔇' : '🔊';
+$('#snd').onclick = () => { try { localStorage.mute = localStorage.mute === '1' ? '0' : '1'; } catch {} sndUpd(); }; sndUpd();
 $('#codeBtn').onclick = () => { $('#codeMsg').textContent = ''; $('#codeIn').value = ''; $('#codePanel').style.display = 'flex'; $('#codeIn').focus(); };
 $('#codeX').onclick = () => $('#codePanel').style.display = 'none';
 const tryCode = () => {
