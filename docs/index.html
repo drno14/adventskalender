@@ -67,6 +67,7 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div></div>
 <div id="toast"></div>
 
+<script src="config.js"></script>
 <script src="games.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -81,7 +82,7 @@ $('#go').onclick = () => {
   connect(room);
 };
 function connect(room) {
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  const host = window.SERVER_HOST || location.host; ws = new WebSocket((window.SERVER_HOST || location.protocol === 'https:' ? 'wss://' : 'ws://') + host);
   ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name: me, room }));
   ws.onmessage = e => {
     const m = JSON.parse(e.data);

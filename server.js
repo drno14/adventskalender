@@ -4,7 +4,7 @@ const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
 const DATA = path.join(__dirname, 'data.json');
-const PUB = path.join(__dirname, 'public');
+const PUB = path.join(__dirname, 'docs');
 let db = {};
 try { db = JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch {}
 let dirty = false;
