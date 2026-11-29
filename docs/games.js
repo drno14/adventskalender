@@ -19,8 +19,8 @@ function sfx(t) {
 
 // ---- Framework: HUD, Effekte, Events, Live-Jagd auf den nächsten Spieler ----
 function playGame(day, stage, o, done, reg) {
-  const G = GAMES[day], MAX = G.max || 300;
-  let score = 0, lives = G.lives === undefined ? 3 : G.lives, streak = 0, level = 1, over = false, t0 = now(), dblUntil = 0, nextEv = 0, lx = 0, ly = 0;
+  const G = GAMES[day], MAX = G.max || 150, PEN = 4;
+  let score = 0, pen = 0, streak = 0, level = 1, over = false, t0 = now(), dblUntil = 0, nextEv = 0, lx = 0, ly = 0;
   const timers = [], hs = [], others = o.others; // [{n, s}]
   stage.innerHTML = '<div class="hud" id="hud"></div><div id="pw" style="position:relative;border-radius:12px"><div id="play"></div><div class="fx" id="fx"></div></div>';
   const hud = stage.querySelector('#hud'), pw = stage.querySelector('#pw'), play = stage.querySelector('#play'), fx = stage.querySelector('#fx');
@@ -38,14 +38,14 @@ function playGame(day, stage, o, done, reg) {
     return `🏆 Platz ${r} – noch ${t.s - score + 1} bis ${esc(t.n)} (${t.s})`;
   }
   function draw() {
-    const left = Math.max(0, MAX - (now() - t0) / 1000), t = nextTarget(), pct = t ? Math.min(100, score / t.s * 100) : 100;
-    hud.innerHTML = (G.lives === 0 ? '' : `<span>${'❤️'.repeat(Math.max(0, Math.floor(lives)))}${lives % 1 ? '💔' : ''}</span>`) + `<span>⏱ ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}</span><span>⭐ ${score}</span>` +
+    const left = Math.max(0, MAX - pen - (now() - t0) / 1000), t = nextTarget(), pct = t ? Math.min(100, score / t.s * 100) : 100;
+    hud.innerHTML = `<span style="${left < 15 ? 'color:#ff6b6b' : ''}">⏱ ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}</span><span>⭐ ${score}</span>` +
       (mult() > 1 ? `<span style="color:#ff9f1c">🔥 x${mult()}</span>` : '') + (now() < dblUntil ? '<span style="color:#7ae582">⚡ DOPPELT</span>' : '') + `<span>Lv ${level}</span>` +
       `<div class="rank">${rankLine()}${o.best ? ` · Rekord ${o.best}` : ''}</div><div class="prog"><i style="width:${pct}%"></i></div>`;
   }
   const c = {
     el: play,
-    get over() { return over; }, get score() { return score; }, get level() { return level; }, get lives() { return lives; },
+    get over() { return over; }, get score() { return score; }, get level() { return level; }, 
     time: () => (now() - t0) / 1000,
     hit(base = 10) {
       streak++; const p = base * mult(); score += p; sfx(streak % 5 === 0 ? 'combo' : 'ok'); const [x, y] = cen();
@@ -55,8 +55,8 @@ function playGame(day, stage, o, done, reg) {
     reset() { streak = 0; draw(); },
     miss(cost = 1) {
       streak = 0; sfx('bad'); hud.style.background = '#c1121f66'; setTimeout(() => hud.style.background = '', 250); pw.classList.remove('shake'); void pw.offsetWidth; pw.classList.add('shake');
-      const [x, y] = cen(); addFx('💔', 'pp', x - 10, y - 10, 800);
-      if (G.lives !== 0) { lives -= cost; if (lives <= 0) { draw(); c.end(); return; } }
+      const [x, y] = cen(); addFx('−' + Math.round(PEN * cost) + 's', 'pp', x - 14, y - 10, 900).style.color = '#ff6b6b';
+      pen += PEN * cost; if (MAX - pen - (now() - t0) / 1000 <= 0) { draw(); c.end(); return; }
       draw();
     },
     lvl(n) { if (n !== level) { level = n; sfx('lvl'); banner(`LEVEL ${n}!`, '#4895ef'); pw.style.boxShadow = `0 0 26px hsl(${(n * 47) % 360} 90% 60% / .7)`; draw(); } },
@@ -71,8 +71,8 @@ function playGame(day, stage, o, done, reg) {
   draw(); let n = 3; const cd = addFx('3', 'cd', undefined, undefined, 4000); sfx('lvl');
   function begin() {
     if (over) return; cd.remove(); t0 = now(); nextEv = 30 + rnd(15); c.every(250, () => {
-      const el = (now() - t0) / 1000; if (el >= MAX) return c.end();
-      if (el > nextEv) { nextEv = el + 30 + rnd(20); if (G.lives !== 0 && lives < 5 && Math.random() < .3) { lives++; banner('❤️ EXTRA-LEBEN!', '#e63946'); sfx('lvl'); } else { dblUntil = now() + 10000; banner('⚡ DOPPELTE PUNKTE!', '#7ae582'); sfx('lvl'); } }
+      const el = (now() - t0) / 1000; if (el + pen >= MAX) return c.end();
+      if (el > nextEv) { nextEv = el + 30 + rnd(20); if (Math.random() < .3) { pen = Math.max(-15, pen - 10); banner('⏱ +10 SEKUNDEN!', '#4895ef'); sfx('lvl'); } else { dblUntil = now() + 10000; banner('⚡ DOPPELTE PUNKTE!', '#7ae582'); sfx('lvl'); } }
       draw();
     }); G.run(play, c);
   }
@@ -113,7 +113,7 @@ const QUIZ = [
 ];
 
 const GAMES = {
-  1: { icon: '🎁', title: 'Geschenke-Jagd', desc: 'Fange Geschenke, bevor sie verschwinden – Steine 🪨 meiden! 3 Leben, es wird immer schneller. Bis zu 5 Minuten.', run(el, c) {
+  1: { icon: '🎁', title: 'Geschenke-Jagd', desc: 'Fange Geschenke, bevor sie verschwinden – Steine 🪨 meiden! Es wird immer schneller.', run(el, c) {
     el.innerHTML = '<div class="field"></div>'; const f = el.firstChild; let life = 1700;
     const spawn = () => {
       const bad = Math.random() < .18, b = document.createElement('div'); let gone = false;
@@ -236,7 +236,7 @@ const GAMES = {
       h = c.after(life, () => { const k = kind; bs[up].textContent = ''; up = -1; if (k === 'elf') c.miss(); c.after(200, pop); }); life = Math.max(480, life - 12);
     } pop();
   } },
-  11: { icon: '🔡', title: 'Galgen-Wichtel', desc: 'Errate das Weihnachtswort Buchstabe für Buchstabe. Jeder falsche Buchstabe kostet ein Leben (5 Leben).', lives: 5, run(el, c) {
+  11: { icon: '🔡', title: 'Galgen-Wichtel', desc: 'Errate das Weihnachtswort Buchstabe für Buchstabe. Jeder falsche Buchstabe kostet Zeit.', lives: 5, run(el, c) {
     const list = shuffle(WORDS); let w = 0, cur, found;
     el.innerHTML = '<div class="big" id="got" style="font-size:2rem;letter-spacing:6px;margin:10px"></div><div class="row" id="ks" style="gap:5px;max-width:420px;margin:auto"></div>';
     const got = el.querySelector('#got'), ks = el.querySelector('#ks');
@@ -378,7 +378,7 @@ const GAMES = {
     el.querySelectorAll('button').forEach(b => b.onclick = () => set(b.dataset.d));
     function tick() {
       if (c.over) return; d = nd; const h = [s[0][0] + d[0], s[0][1] + d[1]];
-      if (h[0] < 0 || h[1] < 0 || h[0] >= N || h[1] >= N || s.some(p => p[0] === h[0] && p[1] === h[1])) { sfx('bad'); return c.end(); }
+      if (h[0] < 0 || h[1] < 0 || h[0] >= N || h[1] >= N || s.some(p => p[0] === h[0] && p[1] === h[1])) { c.miss(2); s = [[7, 7], [6, 7], [5, 7]]; d = [1, 0]; nd = d; c.after(450, tick); return; }
       s.unshift(h);
       if (h[0] === f[0] && h[1] === f[1]) { eaten++; if (c.time() - last > 6) c.reset(); last = c.time(); c.hit(gold ? 40 : 10); speed = Math.max(60, speed - 3); c.lvl(1 + Math.floor(eaten / 5)); gold = Math.random() < .15; do f = [rnd(N), rnd(N)]; while (s.some(p => p[0] === f[0] && p[1] === f[1])); } else s.pop();
       x.fillStyle = '#0d2140'; x.fillRect(0, 0, 300, 300); x.font = '18px serif'; x.fillText(gold ? '⭐' : '🍪', f[0] * S, f[1] * S + 16);
@@ -391,7 +391,7 @@ const GAMES = {
     let layers = [{ x: 90, w: 120 }], cur = { x: 0, w: 120 }, dir = 1, sp = 2.4; const H = 22;
     const drop = () => {
       if (c.over) return; const L = layers[layers.length - 1], l = Math.max(cur.x, L.x), r = Math.min(cur.x + cur.w, L.x + L.w);
-      if (r - l < 3) return c.end();
+      if (r - l < 3) { c.miss(2); layers = [{ x: 90, w: 120 }]; cur = { x: 0, w: 120 }; sp = 2.4; return; }
       const perfect = Math.abs(cur.x - L.x) < 4, w = perfect ? Math.min(150, L.w + 8) : r - l, xx = perfect ? L.x - (w - L.w) / 2 : l;
       layers.push({ x: xx, w }); perfect ? c.hit(20) : c.hit(8); if (!perfect) c.reset(); cur = { x: 0, w }; sp = Math.min(7, sp + .12); c.lvl(1 + Math.floor(layers.length / 6));
     };
@@ -402,7 +402,7 @@ const GAMES = {
       x.fillStyle = '#ffd166'; x.fillRect(cur.x, 420 - (layers.length + 1) * H + off, cur.w, H - 2);
     });
   } },
-  24: { icon: '🎅', title: 'FINALE: Geschenke-Sturm', desc: 'Heiligabend! 🎁 = 20, 🎅 = 100 Punkte, 🪨 kostet ein Leben. Doppelte Punkte, 5 Leben, bis zu 5 Minuten!', lives: 5, run(el, c) {
+  24: { icon: '🎅', title: 'FINALE: Geschenke-Sturm', desc: 'Heiligabend! 🎁 = 20, 🎅 = 100 Punkte, 🪨 kostet Zeit. Alle Punkte doppelt!', lives: 5, run(el, c) {
     el.innerHTML = '<div class="field" style="height:380px"></div>'; const f = el.firstChild; let life = 1500;
     const spawn = () => {
       const r = Math.random(), k = r < .22 ? 'rock' : r < .3 ? 'santa' : 'gift', b = document.createElement('div'); let gone = false;
@@ -413,3 +413,9 @@ const GAMES = {
     }; spawn();
   } },
 };
+
+// Beschreibungen vereinheitlichen: feste Spielzeit 2:30, Fehler kosten Zeit
+Object.values(GAMES).forEach(g => {
+  g.desc = g.desc.replace(/\s*Bis zu 5 Minuten\.?/gi, '').replace(/,? bis zu 5 Minuten!?/gi, '').replace(/\s*\d Leben\.?/g, '').replace(/\s*Kein Leben – ein Fehlwurf beendet\.?/, '').replace(/ ?Falsch oder zu langsam = Leben weg\.?/, '').replace(/Leben weg/g, 'Zeitstrafe').replace(/kostet ein Leben/g, 'kostet Zeit').replace(/kosten ein Leben/g, 'kosten Zeit').replace(/Jeder falsche Buchstabe kostet ein Leben \(5 Leben\)\./, 'Jeder falsche Buchstabe kostet Zeit.').replace(/Verpasste Wichtel kosten ein Leben\./, 'Verpasste Wichtel kosten Zeit.').replace(/Doppelte Punkte, 5 Leben/, 'Doppelte Punkte').replace(/Verschwundene Ziele kosten ein Leben\./, 'Verschwundene Ziele kosten Zeit.') + ' ⏱ Du hast 2:30 Minuten – jeder Fehler kostet 4 Sekunden. Hol dir Platz 1!';
+  delete g.lives;
+});
