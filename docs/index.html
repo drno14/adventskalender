@@ -46,11 +46,23 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 <div id="login">
   <h1>🎄 Adventskalender</h1>
   <p>24 Spiele – jeden Tag eins!</p>
-  <input id="name" placeholder="Dein Name" maxlength="16" autocomplete="username">
-  <input id="pw" type="text" placeholder="Passwort (neu? einfach ausdenken)" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security:disc;text-security:disc">
-  <input id="room" placeholder="Raumcode (z.B. familie)" maxlength="20">
-  <button id="go" style="width:100%;margin-top:8px">Anmelden</button>
-  <div style="font-size:.8rem;opacity:.7;margin-top:8px">Neuer Name? Dann wird dein Konto automatisch angelegt.</div>
+  <div id="s1">
+    <input id="name" placeholder="Dein Name" maxlength="16" autocomplete="off">
+    <input id="room" placeholder="Raumcode (z.B. familie)" maxlength="20" autocomplete="off">
+    <button id="go" style="width:100%;margin-top:8px">Weiter</button>
+    <div style="font-size:.8rem;opacity:.7;margin-top:8px">Neuer Name? Dann bekommst du gleich deinen persönlichen 6-stelligen Code.</div>
+  </div>
+  <div id="s2" style="display:none">
+    <p>Gib deinen 6-stelligen Code ein (mit der Maus antippen):</p>
+    <input id="pinIn" inputmode="numeric" maxlength="6" placeholder="• • • • • •" autocomplete="off" style="text-align:center;font-size:1.6rem;letter-spacing:8px">
+    <div id="pinPad" class="g4" style="grid-template-columns:repeat(3,1fr);max-width:240px;margin:8px auto"><button type="button" data-k="1" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">1</button><button type="button" data-k="2" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">2</button><button type="button" data-k="3" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">3</button><button type="button" data-k="4" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">4</button><button type="button" data-k="5" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">5</button><button type="button" data-k="6" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">6</button><button type="button" data-k="7" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">7</button><button type="button" data-k="8" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">8</button><button type="button" data-k="9" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">9</button><button type="button" data-k="c" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">⌫</button><button type="button" data-k="0" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">0</button><button type="button" data-k="b" style="aspect-ratio:auto;padding:14px;font-size:1.3rem">↩</button></div>
+  </div>
+  <div id="s3" style="display:none">
+    <p>Willkommen! Dein persönlicher Code:</p>
+    <div id="newpin" style="font-size:2.4rem;font-weight:800;letter-spacing:8px;color:#ffd166;margin:8px 0"></div>
+    <p style="font-size:.85rem">Merke ihn dir oder mache einen Screenshot – du brauchst ihn zum Anmelden auf anderen Geräten.</p>
+    <button id="s3go" style="width:100%">Los geht's</button>
+  </div>
   <div id="err" style="color:#ffb3b3;margin-top:10px"></div>
 </div>
 
@@ -91,17 +103,26 @@ const API = (window.SERVER_HOST ? 'https://' + window.SERVER_HOST : '') + '/api/
 const post = (p, b) => fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()).catch(() => ({ netError: true }));
 $('#name').value = localStorage.n || ''; $('#room').value = localStorage.r || '';
 const err = t => $('#err').textContent = t || '';
+const show = id => ['s1', 's2', 's3'].forEach(x => $('#' + x).style.display = x === id ? '' : 'none');
 function enter() { me = localStorage.n; $('#login').style.display = 'none'; $('#app').style.display = 'block'; connect(localStorage.r); }
+function finish(r) {
+  localStorage.tok = r.token; localStorage.n = r.name; localStorage.r = $('#room').value.trim() || 'familie';
+  if (r.created) { $('#newpin').textContent = r.pin; show('s3'); } else enter();
+}
 $('#go').onclick = async () => {
-  err(); if (!$('#name').value.trim()) return $('#name').focus();
-  $('#go').disabled = true;
-  const r = await post('login', { name: $('#name').value, password: $('#pw').value });
-  $('#go').disabled = false;
-  if (r.netError) { localStorage.tok = 'local'; localStorage.n = $('#name').value.trim().slice(0, 16); localStorage.r = 'offline'; return enter(); }
+  err(); const name = $('#name').value.trim(); if (!name) return $('#name').focus();
+  $('#go').disabled = true; const r = await post('login', { name }); $('#go').disabled = false;
+  if (r.netError) { localStorage.tok = 'local'; localStorage.n = name.slice(0, 16); localStorage.r = 'offline'; return enter(); }
   if (r.error) return err(r.error);
-  localStorage.tok = r.token; localStorage.n = r.name; localStorage.r = $('#room').value.trim() || 'familie'; enter();
+  if (r.needPin) { $('#pinIn').value = ''; show('s2'); return; }
+  finish(r);
 };
-$('#pw').onkeydown = e => e.key === 'Enter' && $('#go').click();
+const submitPin = async () => { err(); const r = await post('login', { name: $('#name').value.trim(), pin: $('#pinIn').value }); if (r.error) { $('#pinIn').value = ''; return err(r.error); } finish(r); };
+const pinChanged = () => { const i = $('#pinIn'); i.value = i.value.replace(/\D/g, '').slice(0, 6); if (i.value.length === 6) submitPin(); };
+$('#pinIn').oninput = pinChanged;
+$('#pinPad').onclick = e => { const k = e.target.dataset.k; if (k === undefined) return; const i = $('#pinIn'); if (k === 'c') i.value = i.value.slice(0, -1); else if (k === 'b') { err(); show('s1'); } else { i.value += k; pinChanged(); } };
+$('#s3go').onclick = enter;
+$('#name').onkeydown = e => e.key === 'Enter' && $('#go').click();
 $('#logout').onclick = () => { localStorage.removeItem('tok'); location.reload(); };
 if (localStorage.tok && localStorage.n && localStorage.r) enter();
 function localConnect() {

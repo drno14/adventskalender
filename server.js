@@ -1,4 +1,4 @@
-// Adventskalender-Server: statische Dateien + Login (Name+Passwort) + WebSocket-Räume + Punktestand
+// Adventskalender-Server: statische Dateien + Login (Name + 6-stelliger Code) + WebSocket-Räume + Punktestand
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
@@ -27,7 +27,7 @@ const clean = (s, n) => String(s || '').replace(/[<>&"']/g, '').trim().slice(0, 
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
 
-// ---- Login-API: Name + Passwort (neuer Name = Konto wird angelegt) ----
+// ---- Login-API: Name + 6-stelliger Code (neuer Name -> Konto wird angelegt, Code wird einmalig angezeigt) ----
 const ipHits = new Map(), fails = new Map();
 function limited(ip) {
   const h = (ipHits.get(ip) || []).filter(t => Date.now() - t < 3600e3); h.push(Date.now()); ipHits.set(ip, h); return h.length > 60;
@@ -35,23 +35,27 @@ function limited(ip) {
 function api(name, body, ip) {
   if (name !== 'login') return { error: 'Unbekannt' };
   if (limited(ip)) return { error: 'Zu viele Versuche, bitte später erneut.' };
-  const nm = clean(body.name, 16), pw = String(body.password || '');
+  const nm = clean(body.name, 16), pin = String(body.pin || '');
   if (!nm) return { error: 'Bitte einen Namen eingeben.' };
-  if (pw.length < 4 || pw.length > 64) return { error: 'Das Passwort braucht mindestens 4 Zeichen.' };
   const key = nm.toLowerCase(), f = fails.get(key) || { n: 0, until: 0 };
   if (Date.now() < f.until) return { error: 'Zu viele Fehlversuche. Bitte in 5 Minuten erneut versuchen.' };
-  let u = users.byName[key], created = false;
+  const u = users.byName[key];
+  let token, created = false, newPin;
   if (!u) {
+    newPin = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
-    u = users.byName[key] = { name: nm, salt, hash: hashPw(pw, salt) }; created = true;
-  } else if (!crypto.timingSafeEqual(Buffer.from(hashPw(pw, u.salt)), Buffer.from(u.hash))) {
-    f.n++; if (f.n >= 8) { f.n = 0; f.until = Date.now() + 5 * 60e3; } fails.set(key, f);
-    return { error: 'Falsches Passwort.' };
+    users.byName[key] = { name: nm, salt, hash: hashPw(newPin, salt) }; created = true;
+  } else {
+    if (!/^\d{6}$/.test(pin)) return { needPin: true };
+    if (!crypto.timingSafeEqual(Buffer.from(hashPw(pin, u.salt)), Buffer.from(u.hash))) {
+      f.n++; if (f.n >= 8) { f.n = 0; f.until = Date.now() + 5 * 60e3; } fails.set(key, f);
+      return { error: 'Falscher Code.' };
+    }
   }
   fails.delete(key);
-  const token = crypto.randomBytes(24).toString('hex');
+  token = crypto.randomBytes(24).toString('hex');
   users.sessions[sha(token)] = key; udirty = true;
-  return { ok: true, token, name: u.name, created };
+  return { ok: true, token, name: users.byName[key].name, created, pin: newPin };
 }
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
