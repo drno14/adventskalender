@@ -19,8 +19,9 @@ setInterval(() => {
 function unlocked() {
   if (process.env.ALL) return 24;
   if (process.env.DAY) return Math.min(24, +process.env.DAY);
-  const d = new Date();
-  return d.getMonth() === 11 ? Math.min(24, d.getDate()) : 0;
+  // Datum in Schweizer/Deutscher Zeit, egal in welcher Zeitzone der Server läuft
+  const [m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', month: 'numeric', day: 'numeric' }).format(new Date()).split('-').map(Number).slice(-2);
+  return m === 12 ? Math.min(24, d) : 0;
 }
 
 const clean = (s, n) => String(s || '').replace(/[<>&"']/g, '').trim().slice(0, n);
