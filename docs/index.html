@@ -45,17 +45,11 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 <div id="login">
   <h1>🎄 Adventskalender</h1>
   <p>24 Spiele – jeden Tag eins!</p>
-  <div id="s1">
-    <input id="email" type="email" placeholder="E-Mail" autocomplete="email">
-    <input id="name" placeholder="Dein Name (nur beim ersten Mal)" maxlength="16" style="display:none">
-    <input id="room" placeholder="Raumcode (z.B. familie)" maxlength="20">
-    <button id="go" style="width:100%;margin-top:8px">Code per E-Mail senden</button>
-  </div>
-  <div id="s2" style="display:none">
-    <p>Wir haben dir einen 6-stelligen Code geschickt.</p>
-    <input id="code" inputmode="numeric" maxlength="6" placeholder="Code" autocomplete="one-time-code" style="text-align:center;font-size:1.4rem;letter-spacing:6px">
-    <button id="verify" style="width:100%;margin-top:8px">Anmelden</button>
-  </div>
+  <input id="name" placeholder="Dein Name" maxlength="16" autocomplete="username">
+  <input id="pw" type="password" placeholder="Passwort (neu? einfach ausdenken)" autocomplete="current-password">
+  <input id="room" placeholder="Raumcode (z.B. familie)" maxlength="20">
+  <button id="go" style="width:100%;margin-top:8px">Anmelden</button>
+  <div style="font-size:.8rem;opacity:.7;margin-top:8px">Neuer Name? Dann wird dein Konto automatisch angelegt.</div>
   <div id="err" style="color:#ffb3b3;margin-top:10px"></div>
 </div>
 
@@ -84,26 +78,18 @@ let ws, me = '', state = { unlocked: 0, scores: {}, online: [] }, cur = null, cl
 
 const API = (window.SERVER_HOST ? 'https://' + window.SERVER_HOST : '') + '/api/';
 const post = (p, b) => fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()).catch(() => ({ error: location.hostname.endsWith('github.io') && !window.SERVER_HOST ? 'Der Spiel-Server ist noch nicht eingerichtet (Render fehlt noch).' : 'Server nicht erreichbar.' }));
-$('#email').value = localStorage.e || ''; $('#room').value = localStorage.r || '';
+$('#name').value = localStorage.n || ''; $('#room').value = localStorage.r || '';
 const err = t => $('#err').textContent = t || '';
 function enter() { me = localStorage.n; $('#login').style.display = 'none'; $('#app').style.display = 'block'; connect(localStorage.r); }
 $('#go').onclick = async () => {
-  err(); const email = $('#email').value.trim();
-  if (!email) return $('#email').focus();
+  err(); if (!$('#name').value.trim()) return $('#name').focus();
   $('#go').disabled = true;
-  const r = await post('request', { email, name: $('#name').value });
+  const r = await post('login', { name: $('#name').value, password: $('#pw').value });
   $('#go').disabled = false;
-  if (r.needName) { $('#name').style.display = ''; $('#name').focus(); return err('Neu hier? Bitte gib noch deinen Namen ein.'); }
   if (r.error) return err(r.error);
-  localStorage.e = email; localStorage.r = $('#room').value.trim() || 'familie';
-  $('#s1').style.display = 'none'; $('#s2').style.display = ''; $('#code').focus();
+  localStorage.tok = r.token; localStorage.n = r.name; localStorage.r = $('#room').value.trim() || 'familie'; enter();
 };
-$('#verify').onclick = async () => {
-  err(); const r = await post('verify', { email: localStorage.e, code: $('#code').value.trim() });
-  if (r.error) return err(r.error);
-  localStorage.tok = r.token; localStorage.n = r.name; enter();
-};
-$('#code').onkeydown = e => e.key === 'Enter' && $('#verify').click();
+$('#pw').onkeydown = e => e.key === 'Enter' && $('#go').click();
 $('#logout').onclick = () => { localStorage.removeItem('tok'); location.reload(); };
 if (localStorage.tok && localStorage.n && localStorage.r) enter();
 function connect(room) {

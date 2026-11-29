@@ -1,28 +1,19 @@
-// Adventskalender-Server: statische Dateien + E-Mail-Login + WebSocket-Räume + Punktestand
+// Adventskalender-Server: statische Dateien + Login (Name+Passwort) + WebSocket-Räume + Punktestand
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const nodemailer = require('nodemailer');
 
-// .env (lokal, nicht im Git) einlesen: Zeilen der Form NAME=wert
-try { fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split('\n').forEach(l => { const m = l.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/); if (m && !(m[1] in process.env)) process.env[m[1]] = m[2]; }); } catch {}
 const PORT = process.env.PORT || 3000;
 const DATA = path.join(__dirname, 'data.json');
 const USERS = path.join(__dirname, 'users.json');
 const PUB = path.join(__dirname, 'docs');
 const load = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 let db = load(DATA) || {};
-let users = load(USERS) || { byEmail: {}, sessions: {} }; // byEmail[email]={name}, sessions[sha256(token)]=email
+let users = load(USERS) || { byName: {}, sessions: {} }; // byName[name klein]={name,salt,hash}, sessions[sha256(token)]=name klein
 let dirty = false, udirty = false;
 setInterval(() => {
   if (dirty) { fs.writeFileSync(DATA, JSON.stringify(db)); dirty = false; }
   if (udirty) { fs.writeFileSync(USERS, JSON.stringify(users)); udirty = false; }
 }, 2000);
-
-// E-Mail-Versand über SMTP_USER + SMTP_PASS (+ SMTP_HOST, Standard mail.gmx.net) oder SMTP_URL. Zugangsdaten NIE in den Code schreiben.
-const mailer = process.env.SMTP_URL ? nodemailer.createTransport(process.env.SMTP_URL)
-  : process.env.SMTP_PASS ? nodemailer.createTransport({ host: process.env.SMTP_HOST || 'mail.gmx.net', port: +(process.env.SMTP_PORT || 587), secure: false, requireTLS: true, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } })
-  : null;
-if (!mailer) console.log('⚠️  Kein E-Mail-Zugang (SMTP_USER/SMTP_PASS) gesetzt: Login-Codes erscheinen nur hier im Log (Testbetrieb).');
 
 // Welche Türchen sind offen? ALL=1 -> alle (Testmodus), DAY=n -> bis Tag n
 function unlocked() {
@@ -34,49 +25,33 @@ function unlocked() {
 
 const clean = (s, n) => String(s || '').replace(/[<>&"']/g, '').trim().slice(0, n);
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
-const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 100;
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
 
-// ---- Login-API ----
-const pending = new Map(); // email -> {code, exp, tries, last}
-const ipHits = new Map();
+// ---- Login-API: Name + Passwort (neuer Name = Konto wird angelegt) ----
+const ipHits = new Map(), fails = new Map();
 function limited(ip) {
-  const h = (ipHits.get(ip) || []).filter(t => Date.now() - t < 3600e3); h.push(Date.now()); ipHits.set(ip, h); return h.length > 30;
+  const h = (ipHits.get(ip) || []).filter(t => Date.now() - t < 3600e3); h.push(Date.now()); ipHits.set(ip, h); return h.length > 60;
 }
-async function api(name, body, ip) {
-  const email = clean(body.email, 100).toLowerCase();
-  if (name === 'request') {
-    if (limited(ip)) return { error: 'Zu viele Versuche, bitte später erneut.' };
-    if (!validEmail(email)) return { error: 'Bitte eine gültige E-Mail eingeben.' };
-    let user = users.byEmail[email];
-    if (!user) {
-      const nm = clean(body.name, 16);
-      if (!nm) return { needName: true };
-      if (Object.values(users.byEmail).some(u => u.name.toLowerCase() === nm.toLowerCase())) return { error: 'Dieser Name ist schon vergeben.' };
-      user = { name: nm, isNew: true };
-    }
-    const p = pending.get(email);
-    if (p && Date.now() - p.last < 30e3) return { error: 'Bitte kurz warten, bevor du einen neuen Code anforderst.' };
-    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-    pending.set(email, { code, exp: Date.now() + 10 * 60e3, tries: 0, last: Date.now(), newUser: user.isNew ? user.name : null });
-    if (mailer) {
-      try {
-        await mailer.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER || 'adventskalender@localhost', to: email, subject: `Dein Adventskalender-Code: ${code}`, text: `Hallo ${user.name}!\n\nDein Code: ${code}\n\nEr ist 10 Minuten gültig.` });
-      } catch (e) { console.error('Mailfehler:', e.message); return { error: 'E-Mail konnte nicht gesendet werden.' }; }
-    } else console.log(`[Testbetrieb] Code für ${email}: ${code}`);
-    return { ok: true, name: user.name };
+function api(name, body, ip) {
+  if (name !== 'login') return { error: 'Unbekannt' };
+  if (limited(ip)) return { error: 'Zu viele Versuche, bitte später erneut.' };
+  const nm = clean(body.name, 16), pw = String(body.password || '');
+  if (!nm) return { error: 'Bitte einen Namen eingeben.' };
+  if (pw.length < 4 || pw.length > 64) return { error: 'Das Passwort braucht mindestens 4 Zeichen.' };
+  const key = nm.toLowerCase(), f = fails.get(key) || { n: 0, until: 0 };
+  if (Date.now() < f.until) return { error: 'Zu viele Fehlversuche. Bitte in 5 Minuten erneut versuchen.' };
+  let u = users.byName[key], created = false;
+  if (!u) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    u = users.byName[key] = { name: nm, salt, hash: hashPw(pw, salt) }; created = true;
+  } else if (!crypto.timingSafeEqual(Buffer.from(hashPw(pw, u.salt)), Buffer.from(u.hash))) {
+    f.n++; if (f.n >= 8) { f.n = 0; f.until = Date.now() + 5 * 60e3; } fails.set(key, f);
+    return { error: 'Falsches Passwort.' };
   }
-  if (name === 'verify') {
-    const p = pending.get(email), code = clean(body.code, 6);
-    if (!p || Date.now() > p.exp) return { error: 'Code abgelaufen, bitte neu anfordern.' };
-    if (++p.tries > 5) { pending.delete(email); return { error: 'Zu viele Fehlversuche, bitte neuen Code anfordern.' }; }
-    if (code !== p.code) return { error: 'Falscher Code.' };
-    pending.delete(email);
-    if (p.newUser) { users.byEmail[email] = { name: p.newUser }; }
-    const token = crypto.randomBytes(24).toString('hex');
-    users.sessions[sha(token)] = email; udirty = true;
-    return { ok: true, token, name: users.byEmail[email].name };
-  }
-  return { error: 'Unbekannt' };
+  fails.delete(key);
+  const token = crypto.randomBytes(24).toString('hex');
+  users.sessions[sha(token)] = key; udirty = true;
+  return { ok: true, token, name: u.name, created };
 }
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
@@ -88,7 +63,7 @@ const server = http.createServer((req, res) => {
     let raw = ''; req.on('data', c => { raw += c; if (raw.length > 2000) req.destroy(); });
     req.on('end', async () => {
       let body = {}; try { body = JSON.parse(raw); } catch {}
-      const out = await api(p.slice(5), body, req.socket.remoteAddress);
+      const out = api(p.slice(5), body, req.socket.remoteAddress);
       res.writeHead(200, { ...CORS, 'Content-Type': 'application/json' }); res.end(JSON.stringify(out));
     });
     return;
@@ -114,7 +89,7 @@ wss.on('connection', ws => {
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.type === 'join') {
-      const email = users.sessions[sha(String(m.token || ''))], u = email && users.byEmail[email];
+      const key = users.sessions[sha(String(m.token || ''))], u = key && users.byName[key];
       if (!u) return ws.send(JSON.stringify({ type: 'auth_error' }));
       ws.room = clean(m.room, 20).toLowerCase() || 'familie';
       ws.name = u.name;
