@@ -51,7 +51,7 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div>
 
 <main id="app" style="display:none">
-  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div></header>
+  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
   <div id="grid"></div>
   <div id="side">
     <div class="card"><h3>🏆 Gesamtwertung</h3><div id="total"></div></div>
@@ -77,10 +77,12 @@ $('#name').value = localStorage.n || ''; $('#room').value = localStorage.r || ''
 $('#go').onclick = () => {
   me = $('#name').value.trim(); const room = $('#room').value.trim() || 'familie';
   if (!me) return $('#name').focus();
-  localStorage.n = me; localStorage.r = room;
+  localStorage.n = me; localStorage.r = room; localStorage.in = '1';
   $('#login').style.display = 'none'; $('#app').style.display = 'block';
   connect(room);
 };
+$('#logout').onclick = () => { localStorage.removeItem('in'); location.reload(); };
+if (localStorage.in === '1' && localStorage.n) $('#go').click();
 function connect(room) {
   const host = window.SERVER_HOST || location.host; ws = new WebSocket((window.SERVER_HOST || location.protocol === 'https:' ? 'wss://' : 'ws://') + host);
   ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name: me, room }));
