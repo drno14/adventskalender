@@ -77,7 +77,7 @@ const $ = s => document.querySelector(s);
 let ws, me = '', state = { unlocked: 0, scores: {}, online: [] }, cur = null, cleanups = [];
 
 const API = (window.SERVER_HOST ? 'https://' + window.SERVER_HOST : '') + '/api/';
-const post = (p, b) => fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()).catch(() => ({ error: location.hostname.endsWith('github.io') && !window.SERVER_HOST ? 'Der Spiel-Server ist noch nicht eingerichtet (Render fehlt noch).' : 'Server nicht erreichbar.' }));
+const post = (p, b) => fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()).catch(() => ({ netError: true }));
 $('#name').value = localStorage.n || ''; $('#room').value = localStorage.r || '';
 const err = t => $('#err').textContent = t || '';
 function enter() { me = localStorage.n; $('#login').style.display = 'none'; $('#app').style.display = 'block'; connect(localStorage.r); }
@@ -86,13 +86,22 @@ $('#go').onclick = async () => {
   $('#go').disabled = true;
   const r = await post('login', { name: $('#name').value, password: $('#pw').value });
   $('#go').disabled = false;
+  if (r.netError) { localStorage.tok = 'local'; localStorage.n = $('#name').value.trim().slice(0, 16); localStorage.r = 'offline'; return enter(); }
   if (r.error) return err(r.error);
   localStorage.tok = r.token; localStorage.n = r.name; localStorage.r = $('#room').value.trim() || 'familie'; enter();
 };
 $('#pw').onkeydown = e => e.key === 'Enter' && $('#go').click();
 $('#logout').onclick = () => { localStorage.removeItem('tok'); location.reload(); };
 if (localStorage.tok && localStorage.n && localStorage.r) enter();
+function localConnect() {
+  const K = 'advLocal'; let sc; try { sc = JSON.parse(localStorage[K] || '{}'); } catch { sc = {}; }
+  const d = new Date(), unl = /[?&]all=1/.test(location.search) ? 24 : (d.getMonth() === 11 ? Math.min(24, d.getDate()) : 0);
+  const push = () => { state = { unlocked: unl, scores: sc, online: [me + ' – Offline-Modus: Punkte nur auf diesem Gerät'] }; render(); if (cur) showBoard(); };
+  ws = { send(m) { m = JSON.parse(m); if (m.type !== 'score' || m.day > unl) return; const r = (sc[m.day] = sc[m.day] || {}); if (!(me in r) || m.score > r[me]) r[me] = m.score; try { localStorage[K] = JSON.stringify(sc); } catch {} push(); } };
+  push();
+}
 function connect(room) {
+  if (localStorage.tok === 'local') return localConnect();
   const host = window.SERVER_HOST || location.host; ws = new WebSocket((window.SERVER_HOST || location.protocol === 'https:' ? 'wss://' : 'ws://') + host);
   ws.onopen = () => ws.send(JSON.stringify({ type: 'join', token: localStorage.tok, room }));
   ws.onmessage = e => {
