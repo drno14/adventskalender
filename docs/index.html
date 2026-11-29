@@ -67,7 +67,7 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div>
 
 <main id="app" style="display:none">
-  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
+  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div><button id="exp" style="display:none;background:#2a9d8f;padding:6px 12px">📤 Export</button><button id="imp" style="display:none;background:#2a9d8f;padding:6px 12px">📥 Import</button><input type="file" id="impFile" accept=".json,application/json" multiple style="display:none"><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
   <div id="grid"></div>
   <div id="side">
     <div class="card"><h3>🏆 Gesamtwertung</h3><div id="total"></div></div>
@@ -131,6 +131,29 @@ function localConnect() {
   const push = () => { state = { unlocked: unl, scores: sc, online: [me + ' – Offline-Modus: Punkte nur auf diesem Gerät'] }; render(); if (cur) showBoard(); };
   ws = { send(m) { m = JSON.parse(m); if (m.type !== 'score' || (m.day > unl && m.code !== CODE)) return; const r = (sc[m.day] = sc[m.day] || {}); if (!(me in r) || m.score > r[me]) r[me] = m.score; try { localStorage[K] = JSON.stringify(sc); } catch {} push(); } };
   push();
+  const clean = t => String(t).replace(/[<>&"']/g, '').trim().slice(0, 16);
+  me = clean(me);
+  $('#exp').style.display = $('#imp').style.display = '';
+  $('#exp').onclick = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ advent: 1, scores: sc })], { type: 'application/json' }));
+    a.download = 'rangliste.json'; a.click(); toast('rangliste.json gespeichert – schick sie deinen Freunden!');
+  };
+  $('#imp').onclick = () => $('#impFile').click();
+  $('#impFile').onchange = async e => {
+    let n = 0;
+    for (const f of e.target.files) {
+      try {
+        const j = JSON.parse(await f.text());
+        for (const d in j.scores) for (const nm in j.scores[d]) {
+          const v = +j.scores[d][nm], name = clean(nm);
+          if (!(d >= 1 && d <= 24) || !name || !isFinite(v) || v < 0 || v > 1e6) continue;
+          const r = (sc[d] = sc[d] || {}); if (!(name in r) || v > r[name]) { r[name] = Math.round(v); n++; }
+        }
+      } catch {}
+    }
+    try { localStorage[K] = JSON.stringify(sc); } catch {}
+    push(); toast(n + ' Ergebnisse importiert'); e.target.value = '';
+  };
 }
 function connect(room) {
   if (localStorage.tok === 'local') return localConnect();
