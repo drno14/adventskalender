@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Adventskalender</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:linear-gradient(#0b1d3a,#1b3a5c);color:#fff;min-height:100vh}
+h1{margin:0;font-size:1.6rem}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;flex-wrap:wrap;gap:8px}
+main{max-width:980px;margin:auto;padding:0 12px 40px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:#e63946;color:#fff;font-weight:600}
+button:hover{filter:brightness(1.1)}button:disabled{opacity:.5}
+input{font:inherit;padding:10px;border-radius:10px;border:0;width:100%;margin:6px 0}
+#login{max-width:340px;margin:12vh auto;text-align:center;background:#0006;padding:24px;border-radius:16px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.door{aspect-ratio:1;border-radius:14px;background:#c1121f;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:2rem;font-weight:800;cursor:pointer;border:3px solid #ffd166;position:relative;transition:.15s}
+.door:hover{transform:scale(1.04)}
+.door small{font-size:.7rem;font-weight:500;margin-top:4px;text-align:center}
+.door.locked{background:#33415c;border-color:#556;cursor:not-allowed;opacity:.7}
+.door.locked:hover{transform:none}
+.door.today{box-shadow:0 0 18px #ffd166}
+.door.done{background:#2a9d8f}
+#side{display:grid;grid-template-columns:1fr;gap:12px;margin:12px 0}
+@media(min-width:760px){#side{grid-template-columns:1fr 1fr}}
+.card{background:#0005;border-radius:14px;padding:12px 16px}
+.card h3{margin:0 0 6px}
+table{width:100%;border-collapse:collapse}td{padding:3px 4px}
+tr.me{color:#ffd166;font-weight:700}
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:10px;z-index:5}
+#box{background:#14284b;border:3px solid #ffd166;border-radius:16px;padding:18px;width:100%;max-width:520px;max-height:96vh;overflow:auto;text-align:center;touch-action:manipulation}
+#stage{margin:12px 0;min-height:60px;user-select:none}
+.big{font-size:1.4rem;font-weight:700}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:360px;margin:auto}
+.g4 button{aspect-ratio:1;font-size:1.6rem;background:#2b4a7a}
+.cell{aspect-ratio:1;font-size:1.8rem;background:#2b4a7a!important;padding:0!important}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#ffd166;color:#222;padding:10px 18px;border-radius:20px;font-weight:600;display:none;z-index:9}
+.x{float:right;background:#0000;font-size:1.4rem;padding:0 6px}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>🎄 Adventskalender</h1>
+  <p>24 Spiele – jeden Tag eins!</p>
+  <input id="name" placeholder="Dein Name" maxlength="16">
+  <input id="room" placeholder="Raumcode (z.B. familie)" maxlength="20">
+  <button id="go" style="width:100%;margin-top:8px">Los geht's</button>
+</div>
+
+<main id="app" style="display:none">
+  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div></header>
+  <div id="grid"></div>
+  <div id="side">
+    <div class="card"><h3>🏆 Gesamtwertung</h3><div id="total"></div></div>
+    <div class="card"><h3>ℹ️ So geht's</h3>Jeden Tag öffnet sich ein neues Türchen. Spiele, so oft du willst – dein bester Wert zählt. Rang pro Tag gibt Punkte: 10, 7, 5, 4, 3, 2, 1.</div>
+  </div>
+</main>
+
+<div id="modal"><div id="box">
+  <button class="x" id="close">✕</button>
+  <h2 id="mt"></h2><div id="md"></div>
+  <div id="stage"></div>
+  <div id="mb"></div>
+</div></div>
+<div id="toast"></div>
+
+<script src="games.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let ws, me = '', state = { unlocked: 0, scores: {}, online: [] }, cur = null, cleanups = [];
+
+$('#name').value = localStorage.n || ''; $('#room').value = localStorage.r || '';
+$('#go').onclick = () => {
+  me = $('#name').value.trim(); const room = $('#room').value.trim() || 'familie';
+  if (!me) return $('#name').focus();
+  localStorage.n = me; localStorage.r = room;
+  $('#login').style.display = 'none'; $('#app').style.display = 'block';
+  connect(room);
+};
+function connect(room) {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name: me, room }));
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'state') { state = m; render(); if (cur) showBoard(); }
+    if (m.type === 'toast') toast(m.text);
+  };
+  ws.onclose = () => setTimeout(() => connect(room), 1500);
+}
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(el.t); el.t = setTimeout(() => el.style.display = 'none', 3500); }
+
+function ranking(day) { return Object.entries(state.scores[day] || {}).sort((a, b) => b[1] - a[1]); }
+function render() {
+  $('#online').textContent = '🟢 Online: ' + state.online.join(', ');
+  const g = $('#grid'); g.innerHTML = '';
+  for (let d = 1; d <= 24; d++) {
+    const open = d <= state.unlocked, el = document.createElement('div');
+    const played = state.scores[d] && me in state.scores[d];
+    el.className = 'door' + (open ? '' : ' locked') + (d === state.unlocked ? ' today' : '') + (played ? ' done' : '');
+    el.innerHTML = open ? `${d}<small>${GAMES[d].icon} ${GAMES[d].title}</small>` : `🔒<small>${d}. Dezember</small>`;
+    if (open) el.onclick = () => openDoor(d);
+    g.appendChild(el);
+  }
+  const pts = {}, P = [10, 7, 5, 4, 3, 2, 1];
+  for (let d = 1; d <= 24; d++) ranking(d).forEach(([n], i) => pts[n] = (pts[n] || 0) + (P[i] || 1));
+  const tot = Object.entries(pts).sort((a, b) => b[1] - a[1]);
+  $('#total').innerHTML = tot.length ? '<table>' + tot.map(([n, p], i) => `<tr class="${n === me ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</td><td>${n}</td><td align="right">${p} Pkt</td></tr>`).join('') + '</table>' : 'Noch keine Punkte – leg los!';
+}
+
+function openDoor(d) {
+  cur = d; const G = GAMES[d];
+  $('#modal').style.display = 'flex';
+  $('#mt').textContent = `${d}. ${G.icon} ${G.title}`; $('#md').textContent = G.desc;
+  $('#stage').innerHTML = ''; $('#mb').innerHTML = '<button id="start">Spiel starten</button><div id="board" style="margin-top:12px;text-align:left"></div>';
+  $('#start').onclick = start; showBoard();
+}
+function showBoard() {
+  const b = $('#board'); if (!b) return;
+  const r = ranking(cur);
+  b.innerHTML = '<b>Rangliste heute</b>' + (r.length ? '<table>' + r.map(([n, s], i) => `<tr class="${n === me ? 'me' : ''}"><td>${i + 1}.</td><td>${n}</td><td align="right">${s}</td></tr>`).join('') + '</table>' : '<div>Noch niemand gespielt.</div>');
+}
+function start() {
+  const d = cur; $('#start').style.display = 'none'; $('#md').textContent = '';
+  const stage = $('#stage'); stage.innerHTML = '';
+  let finished = false;
+  GAMES[d].run(stage, score => {
+    if (finished) return; finished = true; score = Math.max(0, Math.round(score));
+    ws.send(JSON.stringify({ type: 'score', day: d, score }));
+    const best = (state.scores[d] || {})[me] || 0;
+    stage.innerHTML = `<div class="big">Ergebnis: ${score} Punkte ${score > best ? '🎉 Neuer Bestwert!' : ''}</div>`;
+    $('#start').style.display = ''; $('#start').textContent = 'Nochmal spielen';
+  }, f => cleanups.push(f));
+}
+function closeModal() { cleanups.forEach(f => { try { f(); } catch {} }); cleanups = []; $('#modal').style.display = 'none'; $('#stage').innerHTML = ''; cur = null; }
+$('#close').onclick = closeModal;
+</script>
+</body>
+</html>
