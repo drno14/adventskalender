@@ -72,7 +72,8 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 <div id="codePanel" style="display:none;position:fixed;inset:0;background:#000b;align-items:center;justify-content:center;z-index:8">
   <div class="card" style="background:#14284b;border:3px solid #ffd166;text-align:center;min-width:260px">
     <h3>🔑 Geheimcode</h3>
-    <input id="codeIn" inputmode="numeric" placeholder="Code eingeben" style="text-align:center;font-size:1.3rem">
+    <input id="codeIn" type="text" inputmode="numeric" autocomplete="off" placeholder="Code eingeben" style="text-align:center;font-size:1.3rem">
+    <div id="pad" class="g4" style="grid-template-columns:repeat(3,1fr);max-width:220px;margin:8px auto"><button type="button" data-k="1" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">1</button><button type="button" data-k="2" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">2</button><button type="button" data-k="3" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">3</button><button type="button" data-k="4" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">4</button><button type="button" data-k="5" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">5</button><button type="button" data-k="6" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">6</button><button type="button" data-k="7" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">7</button><button type="button" data-k="8" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">8</button><button type="button" data-k="9" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">9</button><button type="button" data-k="c" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">⌫</button><button type="button" data-k="0" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">0</button><button type="button" data-k="ok" style="aspect-ratio:auto;padding:12px;font-size:1.2rem">✔</button></div>
     <div id="codeMsg" style="min-height:1.4em;margin:4px 0"></div>
     <div class="row"><button id="codeOk">Freischalten</button><button id="codeX" style="background:#33415c">Abbrechen</button></div>
   </div>
@@ -174,6 +175,7 @@ const tryCode = () => {
   if ($('#codeIn').value.trim() === CODE) { try { localStorage.code = CODE; } catch {} $('#codeMsg').textContent = '✅ Alle Türchen freigeschaltet!'; render(); setTimeout(() => $('#codePanel').style.display = 'none', 900); }
   else $('#codeMsg').textContent = '❌ Falscher Code';
 };
+$('#pad').onclick = e => { const k = e.target.dataset.k; if (k === undefined) return; const i = $('#codeIn'); if (k === 'c') i.value = i.value.slice(0, -1); else if (k === 'ok') tryCode(); else i.value += k; };
 $('#codeOk').onclick = tryCode; $('#codeIn').onkeydown = e => e.key === 'Enter' && tryCode();
 </script>
 </body>
