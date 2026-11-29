@@ -54,7 +54,7 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div>
 
 <main id="app" style="display:none">
-  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
+  <header><h1>🎄 Adventskalender</h1><div id="online" style="font-size:.9rem"></div><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
   <div id="grid"></div>
   <div id="side">
     <div class="card"><h3>🏆 Gesamtwertung</h3><div id="total"></div></div>
@@ -68,12 +68,21 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
   <div id="stage"></div>
   <div id="mb"></div>
 </div></div>
+<div id="codePanel" style="display:none;position:fixed;inset:0;background:#000b;align-items:center;justify-content:center;z-index:8">
+  <div class="card" style="background:#14284b;border:3px solid #ffd166;text-align:center;min-width:260px">
+    <h3>🔑 Geheimcode</h3>
+    <input id="codeIn" inputmode="numeric" placeholder="Code eingeben" style="text-align:center;font-size:1.3rem">
+    <div id="codeMsg" style="min-height:1.4em;margin:4px 0"></div>
+    <div class="row"><button id="codeOk">Freischalten</button><button id="codeX" style="background:#33415c">Abbrechen</button></div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script src="config.js"></script>
 <script src="games.js"></script>
 <script>
 const $ = s => document.querySelector(s);
+const CODE = '4646544', codeOk = () => { try { return localStorage.code === CODE; } catch { return false; } };
 let ws, me = '', state = { unlocked: 0, scores: {}, online: [] }, cur = null, cleanups = [];
 
 const API = (window.SERVER_HOST ? 'https://' + window.SERVER_HOST : '') + '/api/';
@@ -97,7 +106,7 @@ function localConnect() {
   const K = 'advLocal'; let sc; try { sc = JSON.parse(localStorage[K] || '{}'); } catch { sc = {}; }
   const d = new Date(), unl = /[?&]all=1/.test(location.search) ? 24 : (d.getMonth() === 11 ? Math.min(24, d.getDate()) : 0);
   const push = () => { state = { unlocked: unl, scores: sc, online: [me + ' – Offline-Modus: Punkte nur auf diesem Gerät'] }; render(); if (cur) showBoard(); };
-  ws = { send(m) { m = JSON.parse(m); if (m.type !== 'score' || m.day > unl) return; const r = (sc[m.day] = sc[m.day] || {}); if (!(me in r) || m.score > r[me]) r[me] = m.score; try { localStorage[K] = JSON.stringify(sc); } catch {} push(); } };
+  ws = { send(m) { m = JSON.parse(m); if (m.type !== 'score' || (m.day > unl && m.code !== CODE)) return; const r = (sc[m.day] = sc[m.day] || {}); if (!(me in r) || m.score > r[me]) r[me] = m.score; try { localStorage[K] = JSON.stringify(sc); } catch {} push(); } };
   push();
 }
 function connect(room) {
@@ -119,9 +128,9 @@ function render() {
   $('#online').textContent = '🟢 Online: ' + state.online.join(', ');
   const g = $('#grid'); g.innerHTML = '';
   for (let d = 1; d <= 24; d++) {
-    const open = d <= state.unlocked, el = document.createElement('div');
+    const U = codeOk() ? 24 : state.unlocked, open = d <= U, el = document.createElement('div');
     const played = state.scores[d] && me in state.scores[d];
-    el.className = 'door' + (open ? '' : ' locked') + (d === state.unlocked ? ' today' : '') + (played ? ' done' : '');
+    el.className = 'door' + (open ? '' : ' locked') + (d === U ? ' today' : '') + (played ? ' done' : '');
     el.innerHTML = open ? `${d}<small>${GAMES[d].icon} ${GAMES[d].title}</small>` : `🔒<small>${d}. Dezember</small>`;
     if (open) el.onclick = () => openDoor(d);
     g.appendChild(el);
@@ -150,7 +159,7 @@ function start() {
   let finished = false;
   GAMES[d].run(stage, score => {
     if (finished) return; finished = true; score = Math.max(0, Math.round(score));
-    ws.send(JSON.stringify({ type: 'score', day: d, score }));
+    ws.send(JSON.stringify({ type: 'score', day: d, score, code: codeOk() ? CODE : '' }));
     const best = (state.scores[d] || {})[me] || 0;
     stage.innerHTML = `<div class="big">Ergebnis: ${score} Punkte ${score > best ? '🎉 Neuer Bestwert!' : ''}</div>`;
     $('#start').style.display = ''; $('#start').textContent = 'Nochmal spielen';
@@ -158,6 +167,13 @@ function start() {
 }
 function closeModal() { cleanups.forEach(f => { try { f(); } catch {} }); cleanups = []; $('#modal').style.display = 'none'; $('#stage').innerHTML = ''; cur = null; }
 $('#close').onclick = closeModal;
+$('#codeBtn').onclick = () => { $('#codeMsg').textContent = ''; $('#codeIn').value = ''; $('#codePanel').style.display = 'flex'; $('#codeIn').focus(); };
+$('#codeX').onclick = () => $('#codePanel').style.display = 'none';
+const tryCode = () => {
+  if ($('#codeIn').value.trim() === CODE) { try { localStorage.code = CODE; } catch {} $('#codeMsg').textContent = '✅ Alle Türchen freigeschaltet!'; render(); setTimeout(() => $('#codePanel').style.display = 'none', 900); }
+  else $('#codeMsg').textContent = '❌ Falscher Code';
+};
+$('#codeOk').onclick = tryCode; $('#codeIn').onkeydown = e => e.key === 'Enter' && tryCode();
 </script>
 </body>
 </html>
