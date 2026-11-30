@@ -64,6 +64,12 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 .hud .prog{flex-basis:100%;height:6px;background:#ffffff22;border-radius:4px;overflow:hidden}
 .hud .prog i{display:block;height:100%;background:linear-gradient(90deg,#ffd166,#ff9f1c);transition:width .25s}
 .field{background:radial-gradient(circle at 30% 20%,#17335f,#0a1a35)}
+.c3d{position:relative;border-radius:12px;overflow:hidden;background:#0b1d3a;touch-action:none;transition:box-shadow .1s}
+.c3d canvas{display:block;touch-action:none}
+.hud3{position:absolute;left:0;right:0;top:0;padding:6px 8px;text-align:left;font-size:.9rem;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none;background:linear-gradient(#0009,#0000)}
+.hud3 b{font-size:1.1rem;color:#ffd166}.hud3 div{font-size:.78rem;font-weight:500;opacity:.9}
+.cdn{position:absolute;left:0;right:0;top:34%;text-align:center;font-size:4rem;font-weight:900;color:#ffd166;text-shadow:0 0 20px #000;pointer-events:none}
+.ban3{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:1.8rem;font-weight:900;color:#fff;text-shadow:0 0 14px #ff9f1c;pointer-events:none;animation:ban 1s forwards}
 </style>
 </head>
 <body>
@@ -93,7 +99,7 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div>
 
 <main id="app" style="display:none">
-  <header><h1>🎄 Adventskalender <small style="font-size:.6rem;opacity:.6">v5</small></h1><div id="online" style="font-size:.9rem"></div><button id="snd" style="background:#33415c;padding:6px 10px">🔊</button><button id="exp" style="display:none;background:#2a9d8f;padding:6px 12px">📤 Export</button><button id="imp" style="display:none;background:#2a9d8f;padding:6px 12px">📥 Import</button><input type="file" id="impFile" accept=".json,application/json" multiple style="display:none"><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
+  <header><h1>🎄 Adventskalender <small style="font-size:.6rem;opacity:.6">v6</small></h1><div id="online" style="font-size:.9rem"></div><button id="snd" style="background:#33415c;padding:6px 10px">🔊</button><button id="exp" style="display:none;background:#2a9d8f;padding:6px 12px">📤 Export</button><button id="imp" style="display:none;background:#2a9d8f;padding:6px 12px">📥 Import</button><input type="file" id="impFile" accept=".json,application/json" multiple style="display:none"><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
   <div id="grid"></div>
   <div id="side">
     <div class="card"><h3>🏆 Gesamtwertung</h3><div id="total"></div></div>
@@ -118,8 +124,9 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div>
 <div id="toast"></div>
 
-<script src="config.js?v=5"></script>
-<script src="games.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="games3d.js?v=6"></script>
 <script>
 const $ = s => document.querySelector(s);
 const CODE = '4646544', codeOk = () => { try { return localStorage.code === CODE; } catch { return false; } };
@@ -212,7 +219,7 @@ function render() {
     const U = codeOk() ? 24 : state.unlocked, open = d <= U, el = document.createElement('div');
     const played = state.scores[d] && me in state.scores[d];
     el.className = 'door' + (open ? '' : ' locked') + (d === U ? ' today' : '') + (played ? ' done' : '');
-    el.innerHTML = open ? `${d}<small>${GAMES[d].icon} ${GAMES[d].title}</small>` : `🔒<small>${d}. Dezember</small>`;
+    el.innerHTML = open ? `${d}<small>${GAMES[d].icon} ${GAMES[d].title}<br>${GAMES[d].kind === 'T' ? '🏁 Bestzeit' : '🏆 Highscore'}</small>` : `🔒<small>${d}. Dezember</small>`;
     if (open) el.onclick = () => openDoor(d);
     g.appendChild(el);
   }
@@ -225,14 +232,14 @@ function render() {
 function openDoor(d) {
   cur = d; const G = GAMES[d];
   $('#modal').style.display = 'flex';
-  $('#mt').textContent = `${d}. ${G.icon} ${G.title}`; $('#md').textContent = G.desc;
+  $('#mt').textContent = `${d}. ${G.icon} ${G.title}`; $('#md').textContent = (G.kind === 'T' ? '🏁 Bestzeit – ' : '🏆 Highscore – ') + G.desc;
   $('#stage').innerHTML = ''; $('#mb').innerHTML = '<button id="start">Spiel starten</button><div id="board" style="margin-top:12px;text-align:left"></div>';
   $('#start').onclick = start; showBoard();
 }
 function showBoard() {
   const b = $('#board'); if (!b) return;
   const r = ranking(cur);
-  b.innerHTML = '<b>Rangliste heute</b>' + (r.length ? '<table>' + r.map(([n, s], i) => `<tr class="${n === me ? 'me' : ''}"><td>${i + 1}.</td><td>${n}</td><td align="right">${s}</td></tr>`).join('') + '</table>' : '<div>Noch niemand gespielt.</div>');
+  b.innerHTML = '<b>Rangliste heute (' + (GAMES[cur].kind === 'T' ? 'Bestzeit' : 'Highscore') + ')</b>' + (r.length ? '<table>' + r.map(([n, s], i) => `<tr class="${n === me ? 'me' : ''}"><td>${i + 1}.</td><td>${n}</td><td align="right">${fmtScore(cur, s)}</td></tr>`).join('') + '</table>' : '<div>Noch niemand gespielt.</div>');
 }
 function dayStreak() {
   let days; try { days = JSON.parse(localStorage.advDays || '[]'); } catch { days = []; }
@@ -249,13 +256,14 @@ function start() {
   const stage = $('#stage'); stage.innerHTML = '';
   let finished = false;
   const othersObj = Object.entries(state.scores[d] || {}).filter(([n]) => n !== me).map(([n, v]) => ({ n, s: v })), others = othersObj.map(x => x.s), best = (state.scores[d] || {})[me] || 0;
-  playGame(d, stage, { others: othersObj, best }, score => {
+  play3D(d, stage, { others: othersObj, best }, score => {
     if (finished) return; finished = true; score = Math.max(0, Math.round(score));
     ws.send(JSON.stringify({ type: 'score', day: d, score, code: codeOk() ? CODE : '' }));
-    const myBest = Math.max(best, score), above = others.filter(v => v > myBest).sort((a, b) => a - b), rank = above.length + 1, streak = dayStreak();
-    const rec = score > best ? '<div class="big" style="color:#ffd166">🎉 Neuer Rekord!</div>' : (best ? `<div>Dein Rekord: ${best}</div>` : '');
-    const gap = rank === 1 ? (others.length ? '<div class="big" style="color:#ffd166">🥇 PLATZ 1 – halte ihn, bis die anderen dich jagen!</div>' : '<div class="big" style="color:#ffd166">🥇 Du führst – noch niemand sonst hat gespielt!</div>') : `<div class="big">🏆 Platz ${rank} von ${others.length + 1}</div><div style="color:#ff9f1c">Nur noch ${above[0] - myBest + 1} Punkte bis Platz ${rank - 1}!</div>`;
-    stage.innerHTML = `<div class="big" style="font-size:1.8rem">Ergebnis: ${score} ⭐</div>${rec}${gap}<div style="margin-top:6px;opacity:.85">🔥 ${streak} ${streak === 1 ? 'Tag' : 'Tage'} in Folge gespielt</div>`;
+    const T = GAMES[d].kind === 'T', myBest = Math.max(best, score), above = others.filter(v => v > myBest).sort((a, b) => a - b), rank = above.length + 1, streak = dayStreak();
+    const rec = score > best ? `<div class="big" style="color:#ffd166">🎉 Neue ${T ? 'Bestzeit' : 'Bestleistung'}!</div>` : (best ? `<div>Dein ${T ? 'Bestzeit' : 'Rekord'}: ${fmtScore(d, best)}</div>` : '');
+    const diff = above.length ? (T ? ((above[0] - myBest) / 1000 + 0.01).toFixed(2) + ' Sekunden schneller' : (above[0] - myBest + 1) + ' Punkte mehr') : '';
+    const gap = rank === 1 ? (others.length ? `<div class="big" style="color:#ffd166">🥇 PLATZ 1 – halte ihn, bis die anderen dich jagen!</div>` : '<div class="big" style="color:#ffd166">🥇 Du führst – noch niemand sonst hat gespielt!</div>') : `<div class="big">🏆 Platz ${rank} von ${others.length + 1}</div><div style="color:#ff9f1c">Nur noch ${diff} bis Platz ${rank - 1}!</div>`;
+    stage.innerHTML = `<div class="big" style="font-size:1.8rem">${T ? '🏁 Zeit' : 'Ergebnis'}: ${fmtScore(d, score)}${T ? '' : ' ⭐'}</div>${rec}${gap}<div style="margin-top:6px;opacity:.85">🔥 ${streak} ${streak === 1 ? 'Tag' : 'Tage'} in Folge gespielt</div>`;
     if (rank === 1 || score > best) confetti();
     $('#start').style.display = ''; $('#start').textContent = rank === 1 ? 'Nochmal – Rekord ausbauen!' : `Nochmal – hol dir Platz ${rank - 1}!`;
   }, f => cleanups.push(f));
