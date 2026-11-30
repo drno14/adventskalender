@@ -31,7 +31,7 @@ function play3D(day, stage, o, done, reg) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1d3a); scene.fog = new THREE.Fog(0x0b1d3a, 25, 90);
   const camera = new THREE.PerspectiveCamera(55, W / H, .1, 300); camera.position.set(0, 8, 10); camera.lookAt(0, 0, 0);
   scene.add(new THREE.AmbientLight(0xaabbdd, .8)); const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(5, 12, 8); scene.add(sun);
-  const snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: .18 })); const sp = new Float32Array(300 * 3);
+  const snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xaaccff, size: .14 })); const sp = new Float32Array(300 * 3);
   for (let i = 0; i < 300; i++) { sp[i * 3] = rnd(60) - 30; sp[i * 3 + 1] = rnd(25); sp[i * 3 + 2] = rnd(60) - 30; } snow.geometry.setAttribute('position', new THREE.BufferAttribute(sp, 3)); scene.add(snow);
 
   let over = false, started = false, t0 = 0, points = 0, pen = 0, lookAt = new THREE.Vector3(), camGoal = null;
@@ -59,10 +59,10 @@ function play3D(day, stage, o, done, reg) {
     cone: (r, h, col, x, y, z) => add(new THREE.ConeGeometry(r, h, 14), col, x, y, z),
     cyl: (r, h, col, x, y, z) => add(new THREE.CylinderGeometry(r, r, h, 20), col, x, y, z),
     tor: (r, t, col, x, y, z) => add(new THREE.TorusGeometry(r, t, 10, 24), col, x, y, z),
-    ground(w, d, x = 0, z = 0, col = 0xdfe9f5) { const m = c.box(w, .2, d, col, x, -.1, z); return m; },
-    tree(x, z, s = 1) { const g = grp(x, z); sub(g, M(new THREE.CylinderGeometry(.25, .3, 1, 8), 0x6b4423), 0, .5, 0); sub(g, M(new THREE.ConeGeometry(1.3, 2.2, 10), 0x1f6f3f), 0, 1.9, 0); sub(g, M(new THREE.ConeGeometry(1, 1.8, 10), 0x2a8a50), 0, 3, 0); g.scale.setScalar(s); return g; },
-    snowman(x, z) { const g = grp(x, z); sub(g, M(new THREE.SphereGeometry(.8, 14, 10), 0xffffff), 0, .8, 0); sub(g, M(new THREE.SphereGeometry(.55, 14, 10), 0xffffff), 0, 1.9, 0); sub(g, M(new THREE.SphereGeometry(.38, 14, 10), 0xffffff), 0, 2.65, 0); sub(g, M(new THREE.ConeGeometry(.08, .4, 8), 0xff8c00), 0, 2.65, .38).rotation.x = Math.PI / 2; sub(g, M(new THREE.CylinderGeometry(.25, .3, .4, 10), 0x222222), 0, 3.1, 0); return g; },
-    gift(x, z, col = 0xe63946) { const g = grp(x, z); sub(g, M(new THREE.BoxGeometry(.9, .9, .9), col), 0, .45, 0); sub(g, M(new THREE.BoxGeometry(.95, .2, .2), 0xffd166), 0, .5, 0); sub(g, M(new THREE.BoxGeometry(.2, .2, .95), 0xffd166), 0, .5, 0); return g; },
+    ground(w, d, x = 0, z = 0, col = 0x56657f) { const m = c.box(w, .2, d, col, x, -.1, z); return m; },
+    tree(x, z, s = 1) { const g = grp(x, z); sub(g, M(new THREE.CylinderGeometry(.55, .7, 2.8, 10), 0x8a94a6), 0, 1.4, 0); sub(g, M(new THREE.ConeGeometry(.7, 1, 10), 0xe67e22), 0, 3.3, 0); g.scale.setScalar(s); return g; },
+    snowman(x, z) { const g = grp(x, z); sub(g, M(new THREE.CylinderGeometry(.08, .08, 2, 8), 0x6b4423), 0, 1, 0);[[1, 0xffffff], [.78, 0xe63946], [.52, 0xffffff], [.28, 0xe63946]].forEach(([r, col], i) => { const d = sub(g, M(new THREE.CylinderGeometry(r, r, .1, 28), col), 0, 2.3, .05 + i * .03); d.rotation.x = Math.PI / 2; }); return g; },
+    gift(x, z, col = 0xe63946) { const g = grp(x, z); const gm = sub(g, M(new THREE.OctahedronGeometry(.62), col), 0, .75, 0); gm.scale.y = 1.35; gm.material.emissive.set(col); gm.material.emissive.multiplyScalar(.35); return g; },
     label(text, size = 1) { const cn = document.createElement('canvas'); cn.width = cn.height = 128; const x = cn.getContext('2d'); x.fillStyle = '#fff'; x.font = 'bold 84px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.strokeStyle = '#000'; x.lineWidth = 8; x.strokeText(text, 64, 68); x.fillText(text, 64, 68); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cn), depthTest: false })); s.scale.set(size, size, 1); return s; },
     rm(obj) { scene.remove(obj); },
     cam(x, y, z, tx, ty, tz) { camera.position.set(x, y, z); lookAt.set(tx, ty, tz); camera.lookAt(lookAt); },
@@ -98,7 +98,7 @@ function play3D(day, stage, o, done, reg) {
   function loop() {
     if (over) return; raf = requestAnimationFrame(loop); const n = now(), dt = Math.min(.05, (n - last) / 1000); last = n;
     if (started) { ups.forEach(f => { if (!over) f(dt); }); if (G.limit && c.t >= G.limit) c.end(); }
-    const p = snow.geometry.attributes.position; for (let i = 0; i < 300; i++) { p.array[i * 3 + 1] -= dt * 3; if (p.array[i * 3 + 1] < 0) p.array[i * 3 + 1] = 25; } p.needsUpdate = true;
+    const p = snow.geometry.attributes.position; for (let i = 0; i < 300; i++) { p.array[i * 3 + 1] -= dt * .5; if (p.array[i * 3 + 1] < 0) p.array[i * 3 + 1] = 25; } p.needsUpdate = true;
     if (n - hudT > 100) { hudT = n; drawHud(); }
     renderer.render(scene, camera);
   }
@@ -226,9 +226,9 @@ const GAMES = {
   } },
   13: { icon: '🧊', title: 'Eisblock-Memory', kind: 'T', desc: 'Finde alle 8 Farbpaare unter den Eisblöcken – so schnell wie möglich! Bestzeit zählt.', run(c) {
     c.cam(0, 11, 8, 0, 0, 0); c.ground(20, 20); const cols = shuffle([0xe63946, 0xffd166, 0x2a9d8f, 0x4361ee, 0xb565d9, 0xff8c00, 0x2ee6a6, 0xff69b4].flatMap(x => [x, x])), cubes = []; let open = [], found = 0;
-    cols.forEach((col, i) => { const m = c.box(1.8, 1.2, 1.8, 0x9bd1f0, (i % 4 - 1.5) * 2.4, .6, (Math.floor(i / 4) - 1.5) * 2.4); m.userData = { col, i, up: false }; cubes.push(m); }); c.info = '0/8';
+    cols.forEach((col, i) => { const m = c.box(1.8, 1.2, 1.8, 0x7a8aa6, (i % 4 - 1.5) * 2.4, .6, (Math.floor(i / 4) - 1.5) * 2.4); m.userData = { col, i, up: false }; cubes.push(m); }); c.info = '0/8';
     c.down(() => { const m = c.pick(cubes); if (!m || m.userData.up || open.length === 2) return; m.userData.up = true; m.material.color.set(m.userData.col); m.position.y = .9; open.push(m); sfx('ok');
-      if (open.length === 2) { const [a, b] = open; if (a.userData.col === b.userData.col) { found++; c.info = found + '/8'; open = []; sfx('combo'); if (found === 8) c.win(); } else { c.penalty(300); setTimeout(() => { [a, b].forEach(x => { x.userData.up = false; x.material.color.set(0x9bd1f0); x.position.y = .6; }); open = []; }, 650); } } });
+      if (open.length === 2) { const [a, b] = open; if (a.userData.col === b.userData.col) { found++; c.info = found + '/8'; open = []; sfx('combo'); if (found === 8) c.win(); } else { c.penalty(300); setTimeout(() => { [a, b].forEach(x => { x.userData.up = false; x.material.color.set(0x7a8aa6); x.position.y = .6; }); open = []; }, 650); } } });
   } },
   14: { icon: '🕯️', title: 'Kerzen-Löscher', kind: 'H', limit: 45, desc: 'Die Kerzen entzünden sich – klicke brennende Kerzen aus, bevor sie abbrennen! Verpasste kosten 5 Punkte. 45 Sekunden.', run(c) {
     c.cam(0, 6, 9, 0, 1.5, 0); c.box(16, .4, 7, 0x6b4423, 0, -.2, 0); const ca = []; for (let i = 0; i < 8; i++) { const g = c.grp((i % 4 - 1.5) * 3.4, (Math.floor(i / 4) - .5) * 3.2); c.sub(g, c.M(new THREE.CylinderGeometry(.4, .4, 2.2, 14), pick([0xffffff, 0xe63946, 0x2a9d8f, 0x4361ee])), 0, 1.1, 0); const fl = c.sub(g, c.M(new THREE.ConeGeometry(.28, .8, 10), 0xffd166), 0, 2.7, 0); fl.material.emissive.set(0xffaa00); fl.visible = false; g.userData = { fl, lit: false, at: 0 }; ca.push(g); }
@@ -239,7 +239,7 @@ const GAMES = {
   15: { icon: '🧊', title: 'Eiszapfen-Ausweichen', kind: 'H', desc: 'Eiszapfen stürzen herab – rote Ringe zeigen, wo sie landen! Weiche mit der Maus/den Pfeiltasten aus. Je länger du überlebst, desto mehr Punkte.', run(c) {
     c.cam(0, 15, 9, 0, 0, 0); c.ground(24, 20); const me = c.cone(.55, 1.4, 0x2a9d8f, 0, .7, 0), ic = []; let acc = 0;
     c.up(dt => {
-      c.steer(me.position, 8, dt, 10, 8); c.setScore(Math.floor(c.t * 10)); acc += dt; if (acc > Math.max(.28, 1 - c.t * .014)) { acc = 0; const x = rnd(200) / 10 - 10, z = rnd(150) / 10 - 7.5; const mk = c.tor(.9, .08, 0xe63946, x, .05, z); mk.rotation.x = Math.PI / 2; const ci = c.cone(.4, 2.2, 0x9bd1f0, x, 16, z); ci.rotation.x = Math.PI; ic.push({ ci, mk, x, z, t: 0 }); }
+      c.steer(me.position, 8, dt, 10, 8); c.setScore(Math.floor(c.t * 10)); acc += dt; if (acc > Math.max(.28, 1 - c.t * .014)) { acc = 0; const x = rnd(200) / 10 - 10, z = rnd(150) / 10 - 7.5; const mk = c.tor(.9, .08, 0xe63946, x, .05, z); mk.rotation.x = Math.PI / 2; const ci = c.sph(.55, 0xff7a1a, x, 16, z); ci.rotation.x = Math.PI; ic.push({ ci, mk, x, z, t: 0 }); }
       for (let i = ic.length - 1; i >= 0; i--) { const q = ic[i]; q.t += dt; if (q.t > 1) { q.ci.position.y -= 34 * dt; if (q.ci.position.y < 1.1 && Math.hypot(q.x - me.position.x, q.z - me.position.z) < 1) { c.flash(); return c.end(c.points); } if (q.ci.position.y < -1) { c.rm(q.ci); c.rm(q.mk); ic.splice(i, 1); } } else q.mk.scale.setScalar(.6 + q.t * .4); }
     });
   } },
@@ -285,9 +285,9 @@ const GAMES = {
     });
   } },
   21: { icon: '🧝', title: 'Wichtel-Klopfen 3D', kind: 'H', limit: 40, desc: 'Wichtel poppen aus den Löchern – klicke sie an (+10)! Aber NICHT den Grinch (−10). 40 Sekunden.', run(c) {
-    c.cam(0, 8, 8, 0, 0, 0); c.box(13, .5, 10, 0x6b4423, 0, -.25, 0); const holes = []; for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 3.6, z = (Math.floor(i / 3) - 1) * 3; const h = c.cyl(1.1, .1, 0x111111, x, .03, z); const g = c.grp(x, z); g.userData = { up: 0, kind: 'elf', until: 0, h }; const head = c.sub(g, c.M(new THREE.SphereGeometry(.7, 14, 10), 0xffd9b3), 0, 0, 0); const hat = c.sub(g, c.M(new THREE.ConeGeometry(.6, 1.1, 10), 0x2a9d8f), 0, .9, 0); g.userData.head = head; g.userData.hat = hat; g.position.y = -1.5; holes.push(g); }
+    c.cam(0, 8, 8, 0, 0, 0); c.box(13, .5, 10, 0x6b4423, 0, -.25, 0); const holes = []; for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 3.6, z = (Math.floor(i / 3) - 1) * 3; const h = c.cyl(1.1, .1, 0x111111, x, .03, z); const g = c.grp(x, z); g.userData = { up: 0, kind: 'elf', until: 0, h }; const head = c.sub(g, c.M(new THREE.SphereGeometry(.7, 14, 10), 0x8b5a2b), 0, 0, 0); const hat = c.sub(g, c.M(new THREE.ConeGeometry(.6, 1.1, 10), 0x5b3a1e), 0, .9, 0); g.userData.head = head; g.userData.hat = hat; g.position.y = -1.5; holes.push(g); }
     let acc = 0; c.down(() => { const g = c.pick(holes); if (!g || g.userData.up <= 0) return; if (g.userData.kind === 'elf') { c.score(10); sfx('combo'); } else { c.score(-10); c.flash(); } g.userData.up = 0; });
-    c.up(dt => { acc += dt; if (acc > Math.max(.4, .9 - c.t * .012)) { acc = 0; const g = pick(holes); if (g.userData.up <= 0) { const grinch = Math.random() < .22; g.userData.kind = grinch ? 'grinch' : 'elf'; g.userData.head.material.color.set(grinch ? 0x58c456 : 0xffd9b3); g.userData.hat.material.color.set(grinch ? 0x222222 : 0x2a9d8f); g.userData.up = Math.max(.7, 1.5 - c.t * .015); } }
+    c.up(dt => { acc += dt; if (acc > Math.max(.4, .9 - c.t * .012)) { acc = 0; const g = pick(holes); if (g.userData.up <= 0) { const grinch = Math.random() < .22; g.userData.kind = grinch ? 'grinch' : 'elf'; g.userData.head.material.color.set(grinch ? 0xc1121f : 0x8b5a2b); g.userData.hat.material.color.set(grinch ? 0x222222 : 0x5b3a1e); g.userData.up = Math.max(.7, 1.5 - c.t * .015); } }
       holes.forEach(g => { g.userData.up -= dt; const tgt = g.userData.up > 0 ? 1 : -1.5; g.position.y += (tgt - g.position.y) * Math.min(1, dt * 14); }); });
   } },
   22: { icon: '🦌', title: 'Rentier-Weitsprung', kind: 'H', desc: '3 Sprünge: Taste/Maus gedrückt halten lädt Kraft, die Mausposition (oben/unten) bestimmt den Winkel. Loslassen springt! Je weiter, desto mehr Punkte.', run(c) {
@@ -301,7 +301,7 @@ const GAMES = {
     });
   } },
   23: { icon: '🎾', title: 'Schnee-Squash', kind: 'H', desc: 'Schlage den Schneeball mit dem Schläger gegen die Wand! Der Schläger folgt Maus/Finger. Jeder Treffer +10, der Ball wird schneller. 3 Bälle.', run(c) {
-    c.cam(0, 3.5, 10, 0, 3, -6); const RW = 4.5, RH = 6, RZ = 16; c.box(RW * 2, .2, RZ, 0xdfe9f5, 0, -.1, -RZ / 2 + 1); c.box(.2, RH, RZ, 0x33415c, -RW, RH / 2, -RZ / 2 + 1); c.box(.2, RH, RZ, 0x33415c, RW, RH / 2, -RZ / 2 + 1); c.box(RW * 2, .2, RZ, 0x33415c, 0, RH, -RZ / 2 + 1); const wall = c.box(RW * 2, RH, .2, 0x4361ee, 0, RH / 2, -RZ + 1);
+    c.cam(0, 3.5, 10, 0, 3, -6); const RW = 4.5, RH = 6, RZ = 16; c.box(RW * 2, .2, RZ, 0x56657f, 0, -.1, -RZ / 2 + 1); c.box(.2, RH, RZ, 0x33415c, -RW, RH / 2, -RZ / 2 + 1); c.box(.2, RH, RZ, 0x33415c, RW, RH / 2, -RZ / 2 + 1); c.box(RW * 2, .2, RZ, 0x33415c, 0, RH, -RZ / 2 + 1); const wall = c.box(RW * 2, RH, .2, 0x4361ee, 0, RH / 2, -RZ + 1);
     const pad = c.box(2.2, 2.2, .15, 0xffd166, 0, 3, 0); pad.material.transparent = true; pad.material.opacity = .65; const ball = c.sph(.4, 0xffffff, 0, 3, -6); let v = new THREE.Vector3((Math.random() - .5) * 4, (Math.random() - .5) * 3, -9), balls = 3, hits = 0; c.info = 'Bälle: 3';
     c.up(dt => {
       const tx = c.ptr.active ? c.ptr.nx * 3.6 : pad.position.x + ((c.keys.arrowright ? 1 : 0) - (c.keys.arrowleft ? 1 : 0)) * 3, ty = c.ptr.active ? 3 + c.ptr.ny * 2.6 : pad.position.y + ((c.keys.arrowup ? 1 : 0) - (c.keys.arrowdown ? 1 : 0)) * 3; pad.position.x += (clamp(tx, -RW + 1.1, RW - 1.1) - pad.position.x) * Math.min(1, dt * 14); pad.position.y += (clamp(ty, 1.1, RH - 1.1) - pad.position.y) * Math.min(1, dt * 14);
@@ -314,7 +314,7 @@ const GAMES = {
     c.up(dt => {
       c.steer(me.position, 10, dt, 11, 8); inv -= dt; acc += dt; if (acc > .7 && gifts.length < 8) { acc = 0; const star = Math.random() < .15, g = star ? c.sph(.55, 0xffd166, rnd(20) - 10, .6, rnd(15) - 7.5) : c.gift(rnd(20) - 10, rnd(15) - 7.5, pick([0xffd166, 0x4895ef, 0x2a9d8f, 0xb565d9])); if (star) g.material.emissive.set(0xaa8800); g.userData.star = star; gifts.push(g); }
       for (let i = gifts.length - 1; i >= 0; i--) if (Math.hypot(gifts[i].position.x - me.position.x, gifts[i].position.z - me.position.z) < 1.4) { c.score(gifts[i].userData.star ? 40 : 15); c.rm(gifts[i]); gifts.splice(i, 1); }
-      ia += dt; if (ia > Math.max(.4, 1.1 - c.t * .01)) { ia = 0; const x = rnd(200) / 10 - 10, z = rnd(150) / 10 - 7.5, mk = c.tor(.9, .08, 0xe63946, x, .05, z); mk.rotation.x = Math.PI / 2; const ci = c.cone(.4, 2.2, 0x9bd1f0, x, 16, z); ci.rotation.x = Math.PI; ic.push({ ci, mk, x, z, t: 0 }); }
+      ia += dt; if (ia > Math.max(.4, 1.1 - c.t * .01)) { ia = 0; const x = rnd(200) / 10 - 10, z = rnd(150) / 10 - 7.5, mk = c.tor(.9, .08, 0xe63946, x, .05, z); mk.rotation.x = Math.PI / 2; const ci = c.sph(.55, 0xff7a1a, x, 16, z); ci.rotation.x = Math.PI; ic.push({ ci, mk, x, z, t: 0 }); }
       for (let i = ic.length - 1; i >= 0; i--) { const q = ic[i]; q.t += dt; if (q.t > 1) { q.ci.position.y -= 34 * dt; if (q.ci.position.y < 1.1 && inv <= 0 && Math.hypot(q.x - me.position.x, q.z - me.position.z) < 1) { inv = 1; c.score(-25); c.flash(); } if (q.ci.position.y < -1) { c.rm(q.ci); c.rm(q.mk); ic.splice(i, 1); } } else q.mk.scale.setScalar(.6 + q.t * .4); }
     });
   } },
@@ -323,3 +323,59 @@ const GAMES = {
 // Hilfsfunktionen (kleine Helfer, die oben nicht direkt im ctx liegen)
 function scene3(c, obj) { c.scene.add(obj); }
 function camera3(c, x, y, z, tx, ty, tz, dt) { const cam = c.camera.position; cam.x += (x - cam.x) * Math.min(1, dt * 3); cam.y += (y - cam.y) * Math.min(1, dt * 3); cam.z += (z - cam.z) * Math.min(1, dt * 3); c.camera.lookAt(tx, ty, tz); }
+
+// ====== Neue Mechaniken ======
+GAMES[14] = { run(c) {
+  c.cam(0, 9, 12, 0, 0, -6); c.ground(26, 60, 0, -18, 0x1b2a45); const me = c.cone(.8, 2, 0x4895ef, 0, .8, 6); me.rotation.x = -Math.PI / 2; const bl = [], en = []; let fire = 0, acc = 0, lives = 3; c.info = '❤️❤️❤️';
+  for (let i = 0; i < 40; i++) c.sph(.06, 0xffffff, rnd(40) - 20, rnd(6), -rnd(60));
+  c.up(dt => {
+    const tx = c.ptr.active ? c.ptr.nx * 9 : me.position.x + ((c.keys.arrowright ? 1 : 0) - (c.keys.arrowleft ? 1 : 0)) * 9 * dt * 3; me.position.x += (clamp(tx, -9, 9) - me.position.x) * Math.min(1, dt * 9);
+    fire += dt; if (fire > .22) { fire = 0; const b = c.sph(.22, 0xffd166, me.position.x, .8, 5); b.material.emissive.set(0xaa8800); bl.push(b); }
+    acc += dt; if (acc > Math.max(.4, 1.1 - c.t * .015)) { acc = 0; const e = c.box(1.4, 1, 1.4, pick([0xe63946, 0xb565d9, 0x2a9d8f]), rnd(18) - 9, .8, -34); e.userData = { ph: Math.random() * 6, sp: 6 + c.t * .1, x0: e.position.x }; en.push(e); }
+    bl.forEach(b => b.position.z -= 30 * dt); for (let i = bl.length - 1; i >= 0; i--) if (bl[i].position.z < -40) { c.rm(bl[i]); bl.splice(i, 1); }
+    for (let i = en.length - 1; i >= 0; i--) { const e = en[i]; e.position.z += e.userData.sp * dt; e.position.x = e.userData.x0 + Math.sin(c.t * 2 + e.userData.ph) * 2; e.rotation.y += dt * 2;
+      const hit = bl.findIndex(b => Math.abs(b.position.x - e.position.x) < 1 && Math.abs(b.position.z - e.position.z) < 1); if (hit >= 0) { c.rm(bl[hit]); bl.splice(hit, 1); c.rm(e); en.splice(i, 1); c.score(10); continue; }
+      if (e.position.z > 5 && Math.abs(e.position.x - me.position.x) < 1.4) { c.rm(e); en.splice(i, 1); lives--; c.flash(); sfx('bad'); c.info = '❤️'.repeat(Math.max(0, lives)); if (lives <= 0) return c.end(); continue; } if (e.position.z > 9) { c.rm(e); en.splice(i, 1); } }
+  });
+} };
+GAMES[19] = { run(c) {
+  c.cam(0, 5, 14, 0, 5, 0); c.ground(60, 20, 0, 0, 0x2b4a3a); const me = c.sph(.5, 0xffd166, -2, 5, 0); me.material.emissive.set(0x886600); const pipes = []; let vy = 0, acc = 0, passed = 0, sp = 6;
+  const flap = () => { vy = 7.5; sfx('ok'); }; c.down(flap);
+  c.up(dt => {
+    sp = 6 + passed * .15; vy -= 20 * dt; me.position.y += vy * dt; me.rotation.z = vy * .06; if (me.position.y < .5 || me.position.y > 11) { c.flash(); return c.end(passed * 10); }
+    acc += dt * sp; if (acc > 9) { acc = 0; const gc = 3 + rnd(40) / 10, gh = 3.6 - Math.min(1, passed * .03), top = c.box(1.6, 14, 1.6, 0x2a9d8f, 16, gc + gh / 2 + 7, 0), bot = c.box(1.6, 14, 1.6, 0x2a9d8f, 16, gc - gh / 2 - 7, 0); pipes.push({ top, bot, gc, gh, j: false }); }
+    for (let i = pipes.length - 1; i >= 0; i--) { const q = pipes[i]; q.top.position.x -= sp * dt; q.bot.position.x -= sp * dt; const px = q.top.position.x;
+      if (Math.abs(px - me.position.x) < 1.1 && (me.position.y > q.gc + q.gh / 2 - .45 || me.position.y < q.gc - q.gh / 2 + .45)) { c.flash(); return c.end(passed * 10); }
+      if (!q.j && px < me.position.x - 1.1) { q.j = true; passed++; c.score(10); c.info = passed + ' Röhren'; }
+      if (px < -18) { c.rm(q.top); c.rm(q.bot); pipes.splice(i, 1); } }
+  });
+} };
+// Titel, Symbole und Beschreibungen (keine Weihnachtsthemen)
+const META = {
+  1: ['💎', 'Edelstein-Sammler', 'Steuere das Auto (Maus/Finger folgt oder Pfeiltasten) und sammle in 60 Sekunden so viele Edelsteine wie möglich. Säulen bremsen dich!'],
+  2: ['🎯', 'Schießbude', 'Zielscheiben tauchen auf – klicke sie ab, bevor sie verschwinden! Je weiter hinten, desto mehr Punkte. 45 Sekunden.'],
+  3: ['🏎️', 'Highway-Rennen', 'Wechsle die Spur (←/→ oder links/rechts tippen), weiche den Hindernissen aus und sammle Edelsteine. Wie weit kommst du?'],
+  4: ['🔴', 'Zielkugeln', 'Klicke 15 leuchtende Kugeln so schnell wie möglich an. Daneben klicken kostet 0,5 Sekunden. Bestzeit zählt!'],
+  5: ['🧱', 'Turmbau 3D', 'Klicke oder drücke Leertaste, um den Block fallen zu lassen. Was übersteht, wird abgeschnitten. Baue den höchsten Turm!'],
+  6: ['🏁', 'Slalom-Rennen', 'Steuere durch alle 12 Tore (Maus/Finger oder ←/→). Verpasste Tore kosten 2 Sekunden. Bestzeit zählt!'],
+  7: ['🎵', 'Klang-Simon 3D', 'Merke dir die Reihenfolge der leuchtenden Glocken und klicke sie nach. Jede Runde eine mehr! Ein Fehler beendet das Spiel.'],
+  8: ['🏹', 'Dartwurf', '8 Würfe auf die Zielscheibe: Zielen mit der Maus, Klick wirft. Je näher am Zentrum, desto mehr Punkte (max. 100).'],
+  9: ['🦘', 'Hürdenlauf', 'Der Läufer rennt von allein – springe mit Klick/Leertaste/↑ über die Hürden! Immer schneller. Wie weit kommst du?'],
+  10: ['🧭', 'Labyrinth', 'Finde den Weg durch das Labyrinth zum goldenen Ziel! Maus/Finger folgt oder Pfeiltasten. Bestzeit zählt.'],
+  11: ['🚀', 'Raumflug', 'Fliege durch die goldenen Ringe! Maus/Finger steuert Höhe und Seite. Aufeinanderfolgende Treffer geben Bonus. 60 Sekunden.'],
+  12: ['💠', 'Diamant-Klicker', 'Klicke den riesigen Diamanten so oft du kannst – 30 Sekunden! Goldene Kristalle geben 25 Punkte.'],
+  13: ['🧠', 'Farb-Memory 3D', 'Finde alle 8 Farbpaare unter den Blöcken – so schnell wie möglich! Bestzeit zählt.'],
+  14: ['👾', 'Weltraum-Shooter', 'Dein Schiff schießt automatisch – steuere mit Maus/Finger oder ←/→ und schieß die Aliens ab! 3 Leben, Aliens werden schneller.'],
+  15: ['☄️', 'Meteoritenregen', 'Meteoriten stürzen herab – rote Ringe zeigen, wo sie landen! Weiche mit Maus/Pfeiltasten aus. Je länger du überlebst, desto mehr Punkte.'],
+  16: ['🔢', 'Zahlen-Jagd 3D', 'Klicke die Kugeln mit den Zahlen 1 bis 12 der Reihe nach an. Falsche Kugel = +1 Sekunde. Bestzeit zählt!'],
+  17: ['💡', 'Lights-Out 3D', 'Schalte alle Lichter aus! Ein Klick schaltet die Kugel und ihre Nachbarn um. 3 Rätsel hintereinander. Bestzeit zählt!'],
+  18: ['🚦', 'Reaktions-Ampel', '5 Runden: Klicke so schnell du kannst, sobald die Ampel GRÜN wird. Zu früh = +0,5 Sekunden. Deine Gesamtreaktionszeit zählt (weniger ist besser)!'],
+  19: ['🐤', 'Flappy 3D', 'Klicke oder drücke Leertaste, um zu flattern – fliege durch die Lücken der Röhren! Jede Röhre gibt 10 Punkte. Eine Berührung beendet das Spiel.'],
+  20: ['🥌', 'Curling', 'Zielen mit der Maus (links/rechts), Taste gedrückt halten lädt die Kraft auf, loslassen schiebt den Stein. 6 Steine – ins Zentrum des Hauses (max. 100)!'],
+  21: ['🔨', 'Maulwurf-Klopfen 3D', 'Maulwürfe poppen aus den Löchern – klicke sie an (+10)! Aber NICHT die Bomben (−10). 40 Sekunden.'],
+  22: ['🏃', 'Weitsprung', '3 Sprünge: Taste/Maus gedrückt halten lädt Kraft, die Mausposition (oben/unten) bestimmt den Winkel. Loslassen springt! Je weiter, desto mehr Punkte.'],
+  23: ['🎾', 'Squash 3D', 'Schlage den Ball mit dem Schläger gegen die Wand! Der Schläger folgt Maus/Finger. Jeder Treffer +10, der Ball wird schneller. 3 Bälle.'],
+  24: ['🏆', 'FINALE: Arena 3D', 'Das große Finale! Sammle Edelsteine (+15), goldene Kugeln (+40), aber weiche den Meteoriten aus (−25)! 90 Sekunden.'],
+};
+for (const [k, [icon, title, desc]] of Object.entries(META)) Object.assign(GAMES[k], { icon, title, desc });
+GAMES[14].kind = 'H'; GAMES[14].limit = 90; GAMES[19].kind = 'H';
