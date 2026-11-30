@@ -70,6 +70,7 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 .hud3 b{font-size:1.1rem;color:#ffd166}.hud3 div{font-size:.78rem;font-weight:500;opacity:.9}
 .cdn{position:absolute;left:0;right:0;top:34%;text-align:center;font-size:4rem;font-weight:900;color:#ffd166;text-shadow:0 0 20px #000;pointer-events:none}
 .ban3{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:1.8rem;font-weight:900;color:#fff;text-shadow:0 0 14px #ff9f1c;pointer-events:none;animation:ban 1s forwards}
+.xh{position:absolute;width:38px;height:38px;border:2px solid #fff;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);display:none;box-shadow:0 0 6px #000;z-index:3}.xh:after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#ff3b3b;border-radius:50%}
 </style>
 </head>
 <body>
@@ -99,7 +100,7 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div>
 
 <main id="app" style="display:none">
-  <header><h1>🎄 Adventskalender <small style="font-size:.6rem;opacity:.6">v7</small></h1><div id="online" style="font-size:.9rem"></div><button id="snd" style="background:#33415c;padding:6px 10px">🔊</button><button id="exp" style="display:none;background:#2a9d8f;padding:6px 12px">📤 Export</button><button id="imp" style="display:none;background:#2a9d8f;padding:6px 12px">📥 Import</button><input type="file" id="impFile" accept=".json,application/json" multiple style="display:none"><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
+  <header><h1>🎄 Adventskalender <small style="font-size:.6rem;opacity:.6">v9</small></h1><div id="online" style="font-size:.9rem"></div><button id="snd" style="background:#33415c;padding:6px 10px">🔊</button><button id="exp" style="display:none;background:#2a9d8f;padding:6px 12px">📤 Export</button><button id="imp" style="display:none;background:#2a9d8f;padding:6px 12px">📥 Import</button><input type="file" id="impFile" accept=".json,application/json" multiple style="display:none"><button id="codeBtn" style="background:#ffd166;color:#222;padding:6px 12px">🔑 Code</button><button id="logout" style="background:#33415c;padding:6px 12px">Abmelden</button></header>
   <div id="grid"></div>
   <div id="side">
     <div class="card"><h3>🏆 Gesamtwertung</h3><div id="total"></div></div>
@@ -124,9 +125,9 @@ canvas{background:#0d2140;border-radius:10px;max-width:100%;touch-action:none}
 </div>
 <div id="toast"></div>
 
-<script src="config.js?v=7"></script>
+<script src="config.js?v=9"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="games3d.js?v=7"></script>
+<script src="games3d.js?v=9"></script>
 <script>
 const $ = s => document.querySelector(s);
 const CODE = '4646544', codeOk = () => { try { return localStorage.code === CODE; } catch { return false; } };
